@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二项堆 · 操作演示</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f9;color:#183240;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1100px,94%);margin:clamp(18px,6vh,64px) auto}
+header,form,footer,nav,h1,h2,.forest,.row{display:flex;align-items:center;gap:10px}
+header,footer{justify-content:space-between}
+h1,h2{margin:0;font-size:26px}
+h2{font-size:16px;padding:16px 22px}
+small,.muted{color:#61737f;font-size:14px;font-weight:400}
+article{margin:20px 0;border:1px solid #d9e3e6;background:white;border-radius:16px;overflow:hidden}
+form,footer{padding:18px 22px;flex-wrap:wrap}
+form{border-bottom:1px solid #e3eaed}
+button,input{font:inherit;font-size:14px;color:inherit;background:white;border:1px solid #cedadd;border-radius:8px;padding:7px 14px}
+button{cursor:pointer;white-space:nowrap}
+button:hover:enabled{background:#eef6f6;border-color:#7aa8ab}
+button:disabled{opacity:.46;cursor:default}
+button.primary{background:#087b70;color:white;border-color:transparent}
+button.primary:hover:enabled{background:#066559}
+.plain{border-color:transparent;background:transparent;padding-inline:6px}
+input{width:160px;flex:1;min-width:120px}
+nav{gap:2px;padding:3px;background:#edf3f4;border-radius:10px}
+nav button{border:none;background:transparent;padding:5px 12px}
+[aria-pressed=true]{background:white;color:#05695f;font-weight:650;box-shadow:0 1px 4px #1233}
+#board{display:flex;min-height:390px}
+section{flex:1;min-width:0;background:radial-gradient(#ecf0f2 .9px,transparent 1px) 0 0/18px 18px}
+section+section{border-left:1px solid #dce5e8}
+.forest{align-items:flex-start;justify-content:safe center;overflow:auto;gap:22px;padding:6px 16px 32px}
+.tree{text-align:center;color:#647982;font-weight:600}
+.tree>div{margin-top:10px}
+.branch,.children{display:flex;position:relative;justify-content:center}
+.branch{align-items:center;flex-direction:column;padding:0 6px}
+.children{align-items:flex-start;padding-top:16px}
+.children>.branch{padding:16px 0 0;min-width:58px}
+.children:before,.children>.branch:before,.children>.branch:after{content:"";position:absolute;top:0;height:16px;border-left:1.5px solid #99b0bb}
+.children>.branch:after{width:100%;border:0;border-top:1.5px solid #99b0bb}
+.children>.branch:first-child:after{left:50%;width:50%}
+.children>.branch:last-child:after{right:50%;width:50%}
+.children>.branch:only-child:after{display:none}
+.node{min-width:44px;height:44px;padding:0 9px;border-radius:24px;font:600 16px system-ui;color:#234153;border:1.5px solid #a8bec8;margin:0 6px}
+.tree>.branch>.node{background:#225668;color:white;border-color:#225668}
+.tree .node:hover:enabled,.tree .node.hot{color:#874400;background:#fff1ce;border-color:#e5992c;box-shadow:0 0 0 4px #f6b94225}
+.node:disabled{opacity:1}
+footer{border-top:1px solid #d8e8e5;background:#eff9f6;min-height:76px}
+#note{flex:1;min-width:min(290px,100%)}
+#step:empty{display:none}
+#step{color:#086c63;font-weight:650;margin-right:14px;white-space:nowrap}
+[hidden]{display:none}
+@media(max-width:760px){
+  main{margin:18px auto}
+  #board{flex-direction:column;min-height:0}
+  .forest:has(.tree:nth-child(4)){gap:3px;padding-inline:4px}
+  .forest:has(.tree:nth-child(4)) .branch{min-width:35px;padding-inline:0}
+  .forest:has(.tree:nth-child(4)) .node{min-width:31px;height:31px;padding:0 4px;margin:0 2px}
+  section+section{border-left:none;border-top:1px solid #dce5e8}
+  form,footer,h2{padding:12px;gap:6px}
+  button{padding-inline:10px}
+  .forest{padding:0 8px 18px;gap:8px}
+  .children>.branch{min-width:44px}
+  .node{min-width:36px;height:36px;margin:0 3px;font-size:14px;padding:0 6px}
+}
+@media(max-width:480px){
+  form{gap:4px}
+  form button{padding-inline:5px}
+  form .plain{padding-inline:3px}
+  input{flex-basis:120px}
+}
+</style>
+<main>
+  <header>
+    <h1><svg width="34" height="34" viewBox="0 0 36 36" fill="#087b70" aria-hidden="true">
+      <path d="M18 6V17H6V27M18 17H30V27M18 17V27" stroke="#087b70" stroke-width="2.5" fill="none"/>
+      <circle cx="18" cy="7" r="6"/><circle cx="6" cy="28" r="4.5"/><circle cx="18" cy="28" r="4.5"/><circle cx="30" cy="28" r="4.5"/>
+    </svg>二项堆</h1>
+    <button class="plain muted" id="reset">↺　恢复样例</button>
+  </header>
+  <article>
+    <form id="tools">
+      <nav aria-label="当前堆"><button value="A">堆 A</button><button value="B">堆 B</button></nav>
+      <span id="chosen" hidden></span>
+      <input id="keys" aria-label="键值" placeholder="整数，空格分隔" autocomplete="off">
+      <button value="add">插入</button>
+      <button value="new">新建</button>
+      <button value="min">查最小</button>
+      <button value="pop">取最小</button>
+      <button value="pickLower" title="Decrease Key · 选择节点并降低键值">降键</button>
+      <button value="pickDelete" title="删除指定节点">删除</button>
+      <button value="clear" class="plain muted">清空</button>
+      <button value="merge" class="primary"></button>
+      <button value="lower" class="primary" hidden>确认降键</button>
+      <button value="del" hidden>确认删除</button>
+      <button value="cancel" hidden>取消</button>
+    </form>
+    <div id="board"></div>
+    <footer>
+      <div id="note" role="status"><span id="step"></span><span id="message"></span></div>
+      <div id="controls" class="row" hidden>
+        <button id="prev">上一步</button><button id="next" class="primary">下一步</button>
+        <button id="end" class="plain">到结果</button>
+      </div>
+    </footer>
+  </article>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const form = $('tools'), input = $('keys')
+let heaps, active, selected, mode, steps, cursor
+const other = () => active === 'A' ? 'B' : 'A'
+const order = k => 'B' + String(k).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d])
+const degree = t => t.children.length
+const count = trees => trees.reduce((n,t) => n + 2 ** degree(t), 0)
+
+// 每个堆内键值唯一。用所在堆和当前键值定位节点。
+function branch(t, hot) {
+  const key = t.key
+  const kids = t.children.map(c => branch(c,hot)).join('')
+  return `<div class="branch"><button class="node ${hot.includes(key) ? 'hot' : ''}"
+    data-key="${key}">${key}</button>
+    ${kids ? '<div class="children">'+kids+'</div>' : ''}</div>`
+}
+
+function panel(name, trees, hot) {
+  const n = count(trees)
+  const forest = trees.map(t => `<div class="tree">${order(degree(t))}${branch(t,name===active ? hot : [])}</div>`).join('')
+  return `<section data-heap="${name}" style="flex-grow:${Math.max(5,n)}"><h2>堆 ${name}<small>${n} 个节点</small></h2>
+    <div class="forest">${forest || '<span class="muted">空堆</span>'}</div></section>`
+}
+
+// 保存本次操作的画面，回看时不重复修改堆。待合入的树也要显示。
+function frame(text, hot=[], pending=[]) {
+  const html = ['A','B'].map(name => panel(name,
+    name === active ? heaps[name].concat(pending).sort((a,b) => degree(a)-degree(b)) : heaps[name], hot)).join('')
+  steps.push({text,html})
+}
+
+function show(i=0) {
+  cursor = i
+  const last = steps.length-1, busy = i < last
+  $('board').innerHTML = steps[i].html
+  $('message').textContent = steps[i].text
+  $('step').textContent = last ? `${i+1} / ${last+1}` : ''
+  $('controls').hidden = !last
+  $('prev').disabled = !i
+  $('next').disabled = $('end').disabled = !busy
+  // 工具栏依次显示常用操作、选点提示、确认操作。直接点节点时保留两种操作。
+  const picking = mode && !selected
+  const deleting = mode === 'del'
+  const editing = !!mode || !!selected
+  for (const b of form.querySelectorAll('button')) {
+    if (b.value === 'cancel') b.hidden = !editing
+    else if (b.value === 'lower') b.hidden = !selected || deleting
+    else if (b.value === 'del') b.hidden = !selected || mode === 'lower'
+    else b.hidden = editing
+    if (b.value === 'del') b.classList.toggle('primary', deleting)
+    b.disabled = busy
+    if (b.value === 'merge') b.textContent = `合并 ${other()} → ${active}`
+    if (b.value === 'A' || b.value === 'B') b.setAttribute('aria-pressed', b.value === active)
+  }
+  form.querySelector('nav').hidden = editing
+  input.hidden = !!picking || deleting
+  input.disabled = busy || input.hidden
+  input.placeholder = selected ? `新键值 ≤ ${selected.key}` : '整数，空格分隔'
+  input.setAttribute('aria-label', selected ? '新键值' : '键值')
+  $('chosen').hidden = !editing
+  $('chosen').textContent = selected ? `堆 ${active}　键值 ${selected.key}` : (deleting ? '点击要删除的节点' : '点击要降键的节点')
+  const focus = document.querySelector('.hot')
+  if (focus) {
+    const forest = focus.closest('.forest')
+    if (forest.scrollWidth > forest.clientWidth)
+      forest.scrollLeft = focus.getBoundingClientRect().left - forest.getBoundingClientRect().left - forest.clientWidth/3
+  }
+  if (busy) for (const node of document.querySelectorAll('.node')) node.disabled = true
+}
+
+// 与 C++ 的 addTree 一致，先放入低阶树，遇到同阶根就链接并向上进位。
+function join(roots, incoming, trace=true) {
+  for (let [i,tree] of incoming.entries()) {
+    let k = degree(tree)
+    while (roots[k]) {
+      let a = roots[k], b = tree
+      if (a.key > b.key) [a,b] = [b,a]
+      if (trace) frame(`两棵 ${order(k)} 合成 ${order(k+1)}。将 ${b.key} 挂到 ${a.key} 下方。`,
+        [a.key,b.key], [tree,...incoming.slice(i+1)])
+      delete roots[k++]
+      a.children.unshift(b)
+      tree = a
+    }
+    roots[k] = tree
+  }
+}
+const single = key => ({key,children:[]})
+function reset() {
+  active = 'A'
+  heaps = {A:[], B:[]}
+  join(heaps.A,[7,18,12,25,3,20,15,28,8,16,21,29,11].map(single),false)
+  join(heaps.B,[6,19,14].map(single),false)
+  finish('试试合并 13 + 3，观察同阶树怎样进位。请使用互不重复的键值。')
+}
+function finish(text, action='') {
+  mode = action
+  selected = null
+  input.value = ''
+  steps = []
+  frame(text)
+  show()
+}
+// 记录从目标到根的路径，方便演示逐层上浮。
+function findPath(trees,key) {
+  for (const t of trees.filter(Boolean)) {
+    if (t.key === key) return [t]
+    const path = findPath(t.children,key)
+    if (path) return [...path,t]
+  }
+}
+$('board').onclick = e => {
+  if (!e.target.matches('.node') || cursor < steps.length-1) return
+  active = e.target.closest('section').dataset.heap
+  const key = Number(e.target.dataset.key)
+  selected = findPath(heaps[active],key)[0]
+  input.value = ''
+  steps = []
+  let tip = '输入新键值后按回车降键，也可以点「确认删除」。'
+  if (mode === 'del') tip = `将从堆 ${active} 删除 ${key}。可以改选节点或取消。`
+  if (mode === 'lower') tip = '输入新键值后按回车，或点「确认降键」。'
+  frame(tip,[key])
+  show()
+  if (mode !== 'del') input.focus()
+}
+function removeRoot(roots,t,verb) {
+  delete roots[degree(t)]
+  if (t.children.length) frame(`${verb}根 ${t.key}，把 ${degree(t)} 棵子树放回根表。`,
+    t.children.map(c=>c.key),t.children)
+  join(roots,t.children)
+  frame(`已${verb} ${t.key}，堆 ${active} 还剩 ${count(roots)} 个节点。`)
+}
+
+function operate(op,keys) {
+  const roots = heaps[active]
+  if (op === 'merge') {
+    const source = other(), trees = heaps[source].filter(Boolean)
+    const sum = `${count(roots)} + ${count(trees)}`
+    heaps[source] = []
+    join(roots,trees)
+    const orders = roots.filter(Boolean).map(t=>order(degree(t)))
+    frame(`${sum} = ${count(roots)}，堆 ${active} 包含 ${orders.join('、')}。堆 ${source} 已清空。`)
+  } else if (op === 'new' || op === 'add') {
+    if (op === 'new') roots.length = 0
+    const trees = keys.map(single)
+    // 长列表只演示最后一次插入，避免为每个中间状态复制整片森林。
+    if (trees.length > 8) join(roots,trees.splice(0,trees.length-1),false)
+    join(roots,trees)
+    frame(`堆 ${active} ${op==='new'?'已重建':'已插入 '+keys.length+' 个键'}，共 ${count(roots)} 个节点。`,[keys[keys.length-1]])
+  } else if (op === 'min' || op === 'pop') {
+    const list = roots.filter(Boolean)
+    const best = list.reduce((a,b) => a.key <= b.key ? a : b)
+    frame(`只比较根 ${list.map(t=>t.key).join('、')}，最小值为 ${best.key}。`,[best.key])
+    if (op === 'pop') removeRoot(roots,best,'取出')
+  } else {
+    const path = findPath(roots,selected.key)
+    let node = path[0]
+    if (op === 'lower') {
+      const oldKey = node.key
+      node.key = keys[0]
+      frame(`将 ${oldKey} 改为 ${node.key}，检查是否需要上浮。`,[node.key])
+    } else {
+      frame(`删除 ${node.key} 前，先让它逐层上浮到根，无需比较键值。`,[node.key])
+    }
+    for (const parent of path.slice(1)) {
+      if (op === 'lower' && node.key >= parent.key) break
+      const up = node.key, down = parent.key
+      node.key = down
+      parent.key = up
+      node = parent
+      const reason = op === 'lower' ? `${up} < ${down}，` : ''
+      frame(`${reason}${up} 与父键 ${down} 交换，上浮一层。`,[up,down])
+    }
+    if (op === 'del') removeRoot(roots,node,'删除')
+    else {
+      const parent = path[path.indexOf(node)+1]
+      const stop = parent ? `${node.key} ≥ 父键 ${parent.key}，停止上浮` : `${node.key} 已到达树根`
+      frame(`降键完成。${stop}。`,[node.key])
+    }
+  }
+}
+
+form.onsubmit = e => {
+  e.preventDefault()
+  const op = e.submitter?.value || (selected ? 'lower' : 'add')
+  if (op === 'A' || op === 'B') active = op
+  if (['A','B','cancel'].includes(op)) return finish(`当前操作堆 ${active}。点击节点可降键或删除。`)
+  if (op === 'clear') {
+    heaps[active] = []
+    return finish(`已清空堆 ${active}。`)
+  }
+  const warn = text => $('message').textContent = text
+  if (op === 'pickLower' || op === 'pickDelete') {
+    if (!count(heaps.A) && !count(heaps.B)) return warn('两堆都为空，请先插入节点。')
+    if (op === 'pickDelete') return finish('可从任一堆选择节点，确认后演示上浮和拆根。','del')
+    return finish('可从任一堆选择节点。降键后，只有新键比父键小时才会上浮。','lower')
+  }
+  if (op === 'merge' && !count(heaps[other()])) return warn(`堆 ${other()} 为空，无需合并。`)
+  if (['pop','min'].includes(op) && !count(heaps[active])) return warn('当前堆为空。')
+  const raw = input.value.split(/[\s,，]+/).filter(Boolean)
+  const keys = raw.map(Number)
+  if (['add','new','lower'].includes(op)) {
+    if (!raw.length || raw.some((s,i) => !/^[+-]?\d+$/.test(s) || keys[i]<-2147483648 || keys[i]>2147483647))
+      return warn('请输入 32 位整数，多个数用空格或逗号分隔。')
+    if (op === 'lower' && (keys.length!==1 || keys[0]>selected.key))
+      return warn(`请输入一个不大于 ${selected.key} 的整数。`)
+  }
+  steps = []
+  operate(op,keys)
+  mode = ''
+  selected = null
+  input.value = ''
+  show()
+}
+input.onkeydown = e => {
+  if (e.key === 'Enter' && !e.isComposing) {
+    e.preventDefault()
+    form.querySelector(selected ? '[value=lower]' : '[value=add]').click()
+  }
+}
+$('prev').onclick = () => show(cursor-1)
+$('next').onclick = () => show(cursor+1)
+$('end').onclick = () => show(steps.length-1)
+$('reset').onclick = reset
+reset()
+</script>
+</html>
