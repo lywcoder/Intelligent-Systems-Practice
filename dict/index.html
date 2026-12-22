@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>红黑树与英汉词典</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f9;color:#19313e;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1010px,94%);margin:clamp(16px,6vh,60px) auto}
+header,h1,form,nav,footer,#controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+h1{font-size:26px;margin:0}
+article{background:white;border:1px solid #d7e2e6;border-radius:16px;margin-top:18px;overflow:hidden}
+form,footer{padding:18px 22px}
+form{border-bottom:1px solid #e1e9ec}
+button,input{font:inherit;font-size:14px;color:inherit;background:white;border:1px solid #cad8de;border-radius:8px;padding:7px 15px}
+button{cursor:pointer;white-space:nowrap}
+button:hover:enabled{border-color:#258678;background:#edf8f5}
+button:disabled,input:disabled{opacity:.48;cursor:default}
+.primary,.primary:hover:enabled{background:#08796d;border-color:#08796d;color:white}
+.quiet{background:transparent;color:#59717c;border-color:transparent;padding-inline:5px}
+nav{background:#edf3f4;padding:3px;gap:2px;border-radius:10px}
+nav button{border:0;background:transparent;padding:5px 12px}
+[aria-pressed=true]{background:white;color:#086a5e;font-weight:650;box-shadow:0 1px 4px #1232}
+input{flex:1;width:125px;min-width:98px}
+#board{display:grid;align-items:center;overflow:auto;min-height:370px;padding:16px 0;background:radial-gradient(#e7edf0 1px,transparent 1px) 0 0/19px 19px;text-align:center;color:#607783}
+#board svg{display:block;margin:auto;max-width:100%}
+text{fill:white;font-weight:600;text-anchor:middle}
+line{stroke:#9bb0bc;stroke-width:2}
+footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:78px}
+#note{flex:1;min-width:min(285px,100%);overflow-wrap:anywhere}
+#step{color:#087366;margin-right:12px;white-space:nowrap}
+#controls[hidden],[hidden],#step:empty{display:none}
+@media(max-width:750px){
+  form,footer{padding:12px;gap:7px}
+  nav{flex-basis:100%;width:100%}
+  nav button{flex:1}
+  button{padding-inline:10px}
+  #board{min-height:305px}
+}
+@media(max-width:500px){
+  input{flex-basis:46%}
+  input:has(+[hidden]){flex-basis:100%}
+  form>button{flex:1;padding-inline:5px}
+  #controls{width:100%;justify-content:space-between}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><svg width="36" height="34" aria-hidden="true">
+      <path d="M6 26L18 7L30 26" stroke="#263744" stroke-width="2.5" fill="none"/>
+      <circle cx="18" cy="7" r="7" fill="#213442"/>
+      <circle cx="6" cy="26" r="6" fill="#c63847"/><circle cx="30" cy="26" r="6" fill="#c63847"/>
+    </svg>红黑树</h1>
+    <button id="reset" class="quiet">↺　恢复样例</button>
+  </header>
+  <article>
+    <form id="tools" autocomplete="off">
+      <nav aria-label="演示模式">
+        <button type="button" id="numbers">数字树</button>
+        <button type="button" id="words">英汉词典</button>
+      </nav>
+      <input id="key" aria-label="整数" placeholder="整数">
+      <input id="meaning" aria-label="中文释义" placeholder="中文释义" hidden>
+      <button value="insert" class="primary">插入</button>
+      <button value="search">查找</button>
+      <button value="erase">删除</button>
+      <button value="merge">合并样例</button>
+      <button value="clear" class="quiet">清空</button>
+    </form>
+    <div id="board">
+      <!-- 初始树直接显示在画布里。操作时只更新连线和节点。 -->
+      <svg id="tree" width="164" viewBox="0 0 164 170" role="img" aria-label="红黑树结构">
+        <line x1="115" y1="38" x2="37" y2="132"/>
+        <circle cx="37" cy="132" r="25" fill="#c63847"/><text x="37" y="137">10</text>
+        <circle cx="115" cy="38" r="25" fill="#213442"/><text x="115" y="43">30</text>
+      </svg>
+      <span id="empty" hidden>空树</span>
+    </div>
+    <footer>
+      <div id="note" role="status"><b id="step"></b><span id="message">若操作无响应，请检查浏览器是否允许 JavaScript。</span></div>
+      <div id="controls" hidden>
+        <button id="prev">上一步</button>
+        <button id="next" class="primary">下一步</button>
+        <button id="end" class="quiet">到结果</button>
+      </div>
+    </footer>
+  </article>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const form = $('tools'), input = $('key'), meaning = $('meaning')
+const trees = [null, null]  // 数字树和词典分别保存，切换时不丢数据。
+let mode = 0, root = null, steps = [], cursor = 0
+const red = p => p && p.red
+const color = p => p.red ? '#c63847' : '#213442'
+
+// 中序遍历决定横坐标，深度决定纵坐标。只有一个孩子时也能看出它在左还是右。
+function draw(tree, hot) {
+  const svg = $('tree')
+  svg.style.display = tree ? 'block' : 'none'
+  $('empty').hidden = !!tree
+  if (!tree) { svg.textContent = ''; return }
+  const nodes = []
+  let width = 12, height = 0
+  function place(p, depth, parent) {
+    if (!p) return
+    place(p.left, depth + 1, p)
+    p.w = Math.max(50, String(p.key).length * 10 + 28)
+    p.x = width + p.w / 2
+    p.y = 38 + depth * 94
+    width += p.w + 28
+    height = Math.max(height, p.y + 38)
+    nodes.push({p, parent})
+    place(p.right, depth + 1, p)
+  }
+  place(tree, 0, null)
+  let edges = '', labels = ''
+  for (const {p, parent} of nodes) {
+    if (parent) edges += `<line x1="${p.x}" y1="${p.y}" x2="${parent.x}" y2="${parent.y}"/>`
+    const ring = hot.includes(p.key) ? 'stroke="#e6a02b" stroke-width="4"' : ''
+    // 文字只来自整数或英文键。中文释义通过 textContent 显示在下方。
+    labels += `<g transform="translate(${p.x} ${p.y})">
+      <rect x="${-p.w/2}" y="-25" width="${p.w}" height="50" rx="25" fill="${color(p)}" ${ring}/>
+      <text y="5">${p.key}</text></g>`
+  }
+  svg.setAttribute('width', width - 4)
+  svg.setAttribute('viewBox', `0 0 ${width-4} ${height}`)
+  svg.style.minWidth = Math.round(width * .8) + 'px'
+  svg.innerHTML = edges + labels
+}
+
+// 只复制画图需要的键、颜色和左右子树，不沿父指针往回走。
+function snapshot(p) {
+  if (!p) return null
+  return {key:p.key, red:p.red, left:snapshot(p.left), right:snapshot(p.right)}
+}
+function record(text, ...hot) {
+  steps.push({tree: snapshot(root), text, hot})
+}
+function show(i = 0) {
+  cursor = i
+  const last = steps.length - 1, busy = i < last
+  draw(steps[i].tree, steps[i].hot)
+  $('message').textContent = steps[i].text
+  $('step').textContent = last ? `${i+1} / ${last+1}` : ''
+  $('controls').hidden = !last
+  $('prev').disabled = i === 0
+  $('next').disabled = $('end').disabled = !busy
+  for (const item of form.elements) item.disabled = busy
+}
+
+// 旋转时，先把中间子树交给原根，再让孩子升上来。
+function replace(x, y) {
+  if (!x.parent) root = y
+  else if (x === x.parent.left) x.parent.left = y
+  else x.parent.right = y
+  if (y) y.parent = x.parent
+}
+function rotate(x, left) {
+  const up = left ? 'right' : 'left', down = left ? 'left' : 'right'
+  const y = x[up]
+  x[up] = y[down]
+  if (x[up]) x[up].parent = x
+  replace(x, y)
+  y[down] = x
+  x.parent = y
+}
+
+// 叔叔红就变色。叔叔黑时，先把折线转直，再让中间节点上升。
+function insert(key, meaning = '', explain = true) {
+  let p = root, parent = null
+  while (p) {
+    if (key === p.key) {
+      p.meaning = meaning
+      if (explain) record(mode ? `${key} 的释义改为“${meaning}”。` : `${key} 已存在，树形不变。`, key)
+      return
+    }
+    parent = p
+    p = key < p.key ? p.left : p.right
+  }
+  let node = {key, meaning, parent, red:true, left:null, right:null}
+  if (!parent) root = node
+  else if (key < parent.key) parent.left = node
+  else parent.right = node
+  if (explain && red(parent)) record(`插入 ${key}，它和父节点 ${parent.key} 都是红色，需要修复。`, key, parent.key)
+  while (red(node.parent)) {
+    parent = node.parent
+    const grand = parent.parent, left = parent === grand.left
+    const uncle = left ? grand.right : grand.left
+    if (red(uncle)) {
+      parent.red = uncle.red = false
+      grand.red = grand !== root
+      if (explain) record(`父亲 ${parent.key} 和叔叔 ${uncle.key} 变黑，祖父 ${grand.key} ${grand === root ? '是根，保持黑色' : '变红，继续向上检查'}。`, parent.key, uncle.key, grand.key)
+      node = grand
+      continue
+    }
+    if (node === (left ? parent.right : parent.left)) {
+      rotate(parent, left)
+      if (explain) record(`叔叔为黑，先对 ${parent.key} ${left ? '左' : '右'}旋，把折线转成直线。`, node.key, parent.key)
+      parent = node
+    }
+    parent.red = false
+    grand.red = true
+    rotate(grand, !left)
+    if (explain) record(`对 ${grand.key} ${left ? '右' : '左'}旋并变色，${parent.key} 成为黑色的子树根。`, parent.key)
+    break
+  }
+  root.red = false
+  if (explain && !steps.length) record(parent ? `${key} 插在黑色父节点下，无需调整。` : `${key} 成为黑色的根。`, key)
+}
+
+// 查找显示比较路径，删除只标出目标和需要修复的位置。
+function find(key, explain) {
+  let p = root
+  while (p && p.key !== key) {
+    const left = key < p.key
+    if (explain) record(`${key} ${left ? '小于' : '大于'} ${p.key}，向${left ? '左' : '右'}查找。`, p.key)
+    p = left ? p.left : p.right
+  }
+  if (!p) record(`没有找到 ${key}。`)
+  else if (explain) record(mode ? `${key} → ${p.meaning}` : `找到 ${key}。`, key)
+  return p
+}
+function erase(key) {
+  let p = find(key, false)
+  if (!p) return
+  if (p.left && p.right) {
+    let next = p.right
+    while (next.left) next = next.left
+    record(`${key} 有两个孩子，用右子树最小的 ${next.key} 接替它，再删除原来的 ${next.key}。`, key, next.key)
+    p.key = next.key
+    p.meaning = next.meaning
+    p = next
+  }
+  let gap = p.left || p.right, parent = p.parent
+  replace(p, gap)
+  if (p.red) { record(`删除 ${key}。实际摘下的是红节点，黑高不变。`); return }
+  while (gap !== root && !red(gap)) {
+    const left = gap === parent.left
+    let b = left ? parent.right : parent.left
+    record(`${parent.key} 的${left ? '左' : '右'}边少一个黑节点，观察兄弟 ${b.key}。`, parent.key, b.key)
+    if (red(b)) {
+      b.red = false
+      parent.red = true
+      rotate(parent, left)
+      record(`红兄弟 ${b.key} 变黑并上升，换成黑兄弟。`, b.key)
+      b = left ? parent.right : parent.left
+    }
+    const near = left ? b.left : b.right
+    let far = left ? b.right : b.left
+    if (!red(near) && !red(far)) {
+      b.red = true
+      record(`两个侄子都黑，兄弟 ${b.key} 变红，缺口移到 ${parent.key}。`, b.key, parent.key)
+      gap = parent
+      parent = gap.parent
+      continue
+    }
+    if (!red(far)) {
+      near.red = false
+      b.red = true
+      rotate(b, !left)
+      record(`近侄 ${near.key} 变黑并上升，原兄弟成为红色远侄。`, near.key, b.key)
+      far = b
+      b = near
+    }
+    b.red = parent.red
+    parent.red = far.red = false
+    rotate(parent, left)
+    record(`远侄补黑，对 ${parent.key} ${left ? '左' : '右'}旋，${b.key} 上升，两边黑高相等。`, b.key, far.key)
+    return
+  }
+  const paint = red(gap)
+  if (gap) gap.red = false
+  record(paint ? `将 ${gap.key} 染黑，补回少掉的黑节点。` : `已删除 ${key}，缺口到达根，修复结束。`)
+}
+
+function selectMode(which, reset = false) {
+  trees[mode] = root
+  mode = which
+  root = trees[mode]
+  $('numbers').setAttribute('aria-pressed', !mode)
+  $('words').setAttribute('aria-pressed', !!mode)
+  meaning.hidden = !mode
+  input.placeholder = mode ? '英文单词或短语' : '整数'
+  input.setAttribute('aria-label', input.placeholder)
+  input.value = mode ? 'tree' : ''
+  meaning.value = ''
+  steps = []
+  if (reset) {
+    root = null
+    const sample = mode ? [['tree','树木'],['node','节点'],['word','单词']] : [[30],[10]]
+    for (const [key, value] of sample) insert(key, value, false)
+    input.value = mode ? 'tree' : '20'
+  }
+  record(mode ? '输入英文查词。插入同一个词可以更新释义。' :
+    reset ? '点击「插入」加入 20，观察先左旋、再右旋的过程。' : '输入一个整数，选择操作。')
+  show()
+}
+
+form.onsubmit = event => {
+  event.preventDefault()
+  const action = event.submitter.value
+  const text = input.value.trim().toLowerCase().replace(/\s+/g, ' ')
+  const key = mode ? text : Number(text)
+  steps = []
+  if (action === 'clear') {
+    root = null
+    record('已清空，可以从第一个节点开始插入。')
+  } else if (action === 'merge') {
+    const sample = mode ? [['leaf','叶子'],['tree','树']] : [[5],[15],[25]]
+    record(mode ? '把 leaf（叶子）和 tree（树）合入词典，重名时用新释义。' : '按中序顺序把 5、15、25 合入当前树。')
+    for (const [k,v] of sample) {
+      insert(k, v, false)
+      record(mode ? `已合入 ${k} → ${v}。` : `已合入 ${k}，相同的键只保留一个。`, k)
+    }
+  } else if (mode ? !/^[a-z]+(?:[ '-][a-z]+)*$/.test(text) : !/^[+-]?\d+$/.test(text) || !Number.isSafeInteger(key)) {
+    record(mode ? '请输入英文单词或短语。' : '请输入一个有效整数。')
+  } else if (action === 'search') find(key, true)
+  else if (action === 'erase') erase(key)
+  else if (mode && !meaning.value.trim()) record('插入单词时请填写中文释义。')
+  else insert(key, meaning.value.trim())
+  show()
+}
+
+$('prev').onclick = () => show(cursor - 1)
+$('next').onclick = () => show(cursor + 1)
+$('end').onclick = () => show(steps.length - 1)
+$('numbers').onclick = () => selectMode(0)
+$('words').onclick = () => selectMode(1)
+$('reset').onclick = () => selectMode(mode, true)
+selectMode(1, true)
+selectMode(0, true)
+</script>
+</body>
+</html>

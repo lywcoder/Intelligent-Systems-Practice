@@ -1,346 +1,248 @@
 #pragma once
+#include <string>  // 节点中的中文释义用 string 保存。
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <vector>
-
-// Key 决定搜索方向，Value 只是随键一起保存的内容。空指针表示黑色 NIL。
-template<class Key, class Value = Key>
+// Key 表示键的类型。数字树用 int，词典用 std::string，比较大小的写法相同。
+// 看 main.cpp 的前三次插入，试着画出 20 怎样升到根的位置。
+//
+//       30 黑            30 黑              20 黑
+//       /                /                 /    ╲
+//     10 红    左旋 10   20 红    右旋 30   10 红  30 红
+//       \              /
+//       20 红        10 红
+template <class Key>
 class RedBlackTree {
-    static constexpr std::string_view RED = "red";
-    static constexpr std::string_view BLACK = "black";
-
 public:
     struct Node {
-        Key key;
-        Value value;
-        std::string_view color = RED;
-        Node* left = nullptr;
-        Node* right = nullptr;
-        Node* parent = nullptr;
+        Key key;                 // 决定节点的位置。左边比它小，右边比它大。
+        std::string meaning;     // 英文单词对应的中文释义，数字树里留空。
+        bool red = true;         // true 表示红色，false 表示黑色。新节点先染红。
+        Node* left = nullptr;    // 左孩子。空指针代表黑色空叶，图中省略。
+        Node* right = nullptr;   // 右孩子。
+        Node* parent = nullptr;  // 沿这个指针可以向上找到父亲。
     };
 
-    struct Step {
-        std::string type;
-        std::string message;
-        std::vector<Key> keys;  // 保存键的副本，删除节点后记录仍有效
-    };
+    Node* root = nullptr;        // 一开始树为空。根节点的 parent 也为空。
 
-    struct Report {
-        bool valid = true;
-        std::size_t size = 0, height = 0, blackHeight = 0;
-        std::vector<std::string> errors;
-    };
-
-    struct MergeResult {
-        std::size_t added = 0, updated = 0;
-    };
-
-    RedBlackTree() = default;
-    ~RedBlackTree() { clear(); }
-
-    // 整棵树独占节点。普通浅拷贝会导致同一批节点被释放两次。
-    RedBlackTree(const RedBlackTree&) = delete;
-    RedBlackTree& operator=(const RedBlackTree&) = delete;
-
-    RedBlackTree(RedBlackTree&& other) noexcept {
-        *this = std::move(other);
-    }
-
-    RedBlackTree& operator=(RedBlackTree&& other) noexcept {
-        if (this != &other) {
-            clear();
-            root_ = std::exchange(other.root_, nullptr);
-            size_ = std::exchange(other.size_, 0);
-            steps_.swap(other.steps_);
+    // 1. 查找 key。每比较一次，就能排除一侧的整棵子树。
+    Node* search(Key key) const {
+        Node* p = root;          // p 指向当前正在看的节点。
+        while (p != nullptr) {
+            if (key == p->key) return p;
+            if (key < p->key) p = p->left;
+            else p = p->right;
         }
-        return *this;
+        return nullptr;          // 走到空叶还没找到，说明树中没有这个键。
     }
 
-    const Node* root() const { return root_; }
-    std::size_t size() const { return size_; }
-    const std::vector<Step>& trace() const { return steps_; }
-
-    void clear() {
-        destroy(root_);
-        root_ = nullptr;
-        size_ = 0;
-        steps_.clear();
-    }
-
-    const Node* search(const Key& key) {
-        steps_.clear();
-        Node* parent = nullptr;
-        Node* node = locate(key, parent);
-        if (node) steps_.push_back({"found", "找到目标", {key}});
-        else steps_.push_back({"miss", "到达空叶，未找到", {key}});
-        return node;
-    }
-
-    bool insert(const Key& key) { return insert(key, key); }
-
-    bool insert(const Key& key, const Value& value) {
-        steps_.clear();
-        return put(key, value);
-    }
-
-    bool erase(const Key& key) {
-        steps_.clear();
-        Node* parent = nullptr;
-        Node* target = locate(key, parent);
-        if (!target) {
-            steps_.push_back({"miss", "未找到，不删除", {key}});
-            return false;
+    // 2. 插入 key。第二个参数是释义，所以数字树可以直接写 insert(30)。
+    void insert(Key key, std::string meaning = "") {
+        Node* p = root;          // 从根向下找空位。
+        Node* parent = nullptr;  // p 走到空位时，用 parent 记住最后经过的节点。
+        while (p != nullptr) {
+            if (key == p->key) {
+                p->meaning = meaning;  // 同一个单词只改释义，树形和颜色都不变。
+                return;
+            }
+            parent = p;
+            if (key < p->key) p = p->left;
+            else p = p->right;
         }
 
-        // 两个孩子：用右子树中最小的键值对填补目标位置，接着摘除后继。
-        // 后继不可能有左孩子，所以剩下的所有情况都只需接回一个孩子。
-        if (target->left && target->right) {
+        Node* node = new Node;   // 新增红节点不会改变任何一条路径的黑节点数。
+        node->key = key;
+        node->meaning = meaning;
+        node->parent = parent;
+        if (parent == nullptr) root = node;  // 空树的第一个节点就是根。
+        else if (key < parent->key) parent->left = node;
+        else parent->right = node;
+        fixInsert(node);         // 父亲也为红色时，需要消除连续的两个红节点。
+    }
+
+    // 3. 删除 key。找到并删掉返回 true，找不到返回 false。
+    bool erase(Key key) {
+        Node* target = search(key);  // target 最终指向真正要释放的节点。
+        if (target == nullptr) return false;
+
+        // 两个孩子都在时，找右子树最小的节点，也就是中序后继。
+        // 例如删掉上图的 20，用 30 填入根，再删掉原来的 30。根仍然是黑色。
+        if (target->left != nullptr && target->right != nullptr) {
             Node* next = target->right;
-            while (next->left) next = next->left;
-            steps_.push_back({"successor", "用中序后继替换目标的键和值", {key, next->key}});
+            while (next->left != nullptr) next = next->left;
             target->key = next->key;
-            target->value = next->value;
-            target = next;
+            target->meaning = next->meaning;  // 词和释义一起复制，颜色留在原位置。
+            target = next;                    // 后继一定没有左孩子。
         }
 
-        Node* child = target->left ? target->left : target->right;
-        parent = target->parent;  // child 可能是 NIL，不能靠 child 找父节点
-        bool lostBlack = !isRed(target);
-        steps_.push_back({"erase", lostBlack ? "摘下黑节点" : "摘下红节点", {target->key}});
-        replace(target, child);
-        delete target;
-        --size_;
+        // 现在至多有一个孩子。若两个孩子都没有，child 就是空叶。
+        Node* child = target->left;
+        if (child == nullptr) child = target->right;
+        Node* parent = target->parent;   // 空叶没有 parent 字段，必须提前记下父亲。
+        bool lostBlack = !target->red;   // 看真正摘掉的节点原来是不是黑色。
+        replace(target, child);          // 让孩子接替它的位置。
+        delete target;                   // 从这里开始不能再使用 target。
         if (lostBlack) fixDelete(child, parent);
         return true;
     }
 
-    std::vector<std::pair<Key, Value>> entries() const {
-        std::vector<std::pair<Key, Value>> result;
-        result.reserve(size_);
-        inorder(root_, result);
-        return result;
+    // 4. 合并。按从小到大的顺序，把来源树 other 的每个键插入当前树。
+    // 来源树保留原样。两边有相同的单词时，insert 会用来源的释义覆盖旧释义。
+    void merge(const RedBlackTree& other) {
+        insertAll(other.root);
     }
 
-    MergeResult merge(const RedBlackTree& source) {
-        steps_.clear();
-        MergeResult result;
-        // 先得到独立快照，即使 source 就是自己也不会边遍历边修改。
-        for (const auto& entry : source.entries()) {
-            if (put(entry.first, entry.second)) ++result.added;
-            else ++result.updated;
-        }
-        steps_.push_back({"merge", "合并完成：新增 " + std::to_string(result.added)
-                          + "，覆盖 " + std::to_string(result.updated), {}});
-        return result;
+    // 5. 清空整棵树。只删除根会漏掉它下面的节点。
+    void clear() {
+        destroy(root);
+        root = nullptr;
     }
 
-    Report validate() const {
-        Report report;
-        if (isRed(root_)) report.errors.push_back("根不是黑色");
-        report.blackHeight = inspect(root_, nullptr, nullptr, nullptr, 1, report);
-        if (report.size != size_) report.errors.push_back("节点总数不匹配");
-        report.valid = report.errors.empty();
-        return report;
-    }
+    RedBlackTree() = default;    // 建树时使用上面写好的初值。
+    ~RedBlackTree() { clear(); } // 局部变量离开作用域时，自动释放剩下的节点。
+
+    // 直接复制根指针会让两棵树重复释放同一批节点，所以禁止浅拷贝。
+    RedBlackTree(const RedBlackTree&) = delete;
+    RedBlackTree& operator=(const RedBlackTree&) = delete;
 
 private:
-    Node* root_ = nullptr;
-    std::size_t size_ = 0;
-    std::vector<Step> steps_;
-
-    static bool isRed(const Node* node) { return node && node->color == RED; }
-
-    void paint(Node* node, std::string_view color) {
-        if (!node || node->color == color) return;
-        node->color = color;
-        steps_.push_back({"recolor", color == BLACK ? "染黑" : "染红", {node->key}});
+    // 空叶算黑色。先判断指针，再读颜色，就能统一处理空叔叔、空侄子。
+    bool isRed(Node* node) {
+        return node != nullptr && node->red;
     }
 
-    // 查找、插入、删除共用一次下降。找不到时 parent 是最后访问的节点。
-    Node* locate(const Key& key, Node*& parent) {
-        if constexpr (std::is_floating_point_v<Key>) {
-            if (!std::isfinite(key)) throw std::invalid_argument("键必须是有限数");
-        }
-        Node* node = root_;
-        while (node) {
-            parent = node;
-            if (key < node->key) {
-                steps_.push_back({"compare", "目标更小，向左", {node->key}});
-                node = node->left;
-            } else if (node->key < key) {
-                steps_.push_back({"compare", "目标更大，向右", {node->key}});
-                node = node->right;
-            } else {
-                steps_.push_back({"compare", "键相等", {node->key}});
-                return node;
-            }
-        }
-        return nullptr;
-    }
-
-    bool put(const Key& key, const Value& value) {
-        Node* parent = nullptr;
-        Node* existing = locate(key, parent);
-        if (existing) {
-            existing->value = value;
-            steps_.push_back({"update", "已有此键，覆盖值", {key}});
-            return false;
-        }
-        Node* node = new Node{key, value};
-        node->parent = parent;
-        if (!parent) root_ = node;
-        else if (key < parent->key) parent->left = node;
-        else parent->right = node;
-        ++size_;
-        steps_.push_back({"insert", "插入红节点", {key}});
-        fixInsert(node);
-        return true;
-    }
-
-    // 只处理子树与上一级的连接，子树内部的孩子关系由调用者处理。
+    // 删除和旋转都需要这一步。把父亲原来指向 oldRoot 的边改为指向 newRoot。
     void replace(Node* oldRoot, Node* newRoot) {
         Node* parent = oldRoot->parent;
-        if (!parent) root_ = newRoot;
+        if (parent == nullptr) root = newRoot;  // 换的是整棵树的根。
         else if (oldRoot == parent->left) parent->left = newRoot;
         else parent->right = newRoot;
-        if (newRoot) newRoot->parent = parent;
+        if (newRoot != nullptr) newRoot->parent = parent;  // 向上的边也要改。
     }
 
+    // 左旋 x，右孩子 y 上升。中间的子树 B 比 x 大、比 y 小，正好放到 x 的右边。
+    //       x                  y
+    //      / \                / ╲
+    //     A   y      →       x   C
+    //        / \            / ╲
+    //       B   C          A   B
     void rotateLeft(Node* x) {
-        Node* y = x->right;
-        x->right = y->left;  // 夹在 x、y 之间的子树换到 x 的右侧
-        if (x->right) x->right->parent = x;
-        replace(x, y);
-        y->left = x;
+        Node* y = x->right;                 // 记住要升上来的节点。
+        x->right = y->left;                 // 先把 B 交给 x。
+        if (x->right) x->right->parent = x; // B 存在时，让它认 x 为父亲。
+        replace(x, y);                      // y 接替 x 在上一层的位置。
+        y->left = x;                        // x 成为 y 的左孩子。
         x->parent = y;
-        steps_.push_back({"rotateLeft", "左旋（支点、新子树根）", {x->key, y->key}});
     }
 
+    // 右旋 x，把上图从右往左看。此时 x 是旋转前的根，y 是它的左孩子。
     void rotateRight(Node* x) {
         Node* y = x->left;
-        x->left = y->right;
+        x->left = y->right;                 // 中间子树改挂到 x 的左边。
         if (x->left) x->left->parent = x;
-        replace(x, y);
-        y->right = x;
+        replace(x, y);                      // y 上升。
+        y->right = x;                       // x 降到右边。
         x->parent = y;
-        steps_.push_back({"rotateRight", "右旋（支点、新子树根）", {x->key, y->key}});
     }
 
+    // 插入修复。node 是当前可能与父亲连续为红的节点。
     void fixInsert(Node* node) {
         while (isRed(node->parent)) {
-            Node* parent = node->parent;
-            Node* grand = parent->parent;  // 根为黑色，红色的父节点一定有父亲
-            bool parentLeft = parent == grand->left;
-            Node* uncle = parentLeft ? grand->right : grand->left;
+            Node* parent = node->parent;    // 父亲是红色，所以它不是黑色的根。
+            Node* grand = parent->parent;   // 因此一定能找到祖父。
+            bool left = parent == grand->left;  // 父亲在祖父的哪一边？
+            Node* uncle = left ? grand->right : grand->left;  // 另一边就是叔叔。
+
+            // ① 叔叔红。父亲和叔叔变黑，祖父变红，各条路径的黑节点数不变。
             if (isRed(uncle)) {
-                // 叔红：祖父的黑色下移，新的红红冲突只可能发生在祖父上方。
-                paint(parent, BLACK);
-                paint(uncle, BLACK);
-                paint(grand, RED);
-                node = grand;
+                parent->red = false;
+                uncle->red = false;
+                grand->red = true;
+                node = grand;               // 祖父可能又和它的父亲连续为红，继续往上看。
                 continue;
             }
-            // 叔黑：先把折线转为直线，再提起中间节点。
-            if (parentLeft && node == parent->right) {
-                rotateLeft(parent);
-                parent = node;
-            } else if (!parentLeft && node == parent->left) {
-                rotateRight(parent);
+
+            // ② 叔叔黑。先把折线转成直线。若本来就是直线，跳过这一步。
+            if (left && node == parent->right) {
+                rotateLeft(parent);         // 30 → 10 → 20 变成 30 → 20 → 10。
+                parent = node;              // 现在中间的节点是 20。
+            } else if (!left && node == parent->left) {
+                rotateRight(parent);        // 右左折线，方向相反。
                 parent = node;
             }
-            paint(parent, BLACK);
-            paint(grand, RED);
-            if (parentLeft) rotateRight(grand);
+
+            // ③ 中间节点染黑，祖父染红，再绕祖父旋转，局部恢复平衡。
+            parent->red = false;
+            grand->red = true;
+            if (left) rotateRight(grand);   // 例如绕 30 右旋，20 成为新的子树根。
             else rotateLeft(grand);
             break;
         }
-        paint(root_, BLACK);
+        root->red = false;                  // 第一次插入或变色传到根时，都要保证根为黑。
     }
 
+    // 删除修复。gap 是接替被删节点的孩子，可能为空。parent 是它的父亲。
+    // 从 parent 往 gap 这边走少了一个黑节点。下面以 gap 在左边为例，右边同理。
     void fixDelete(Node* gap, Node* parent) {
-        while (gap != root_ && !isRed(gap)) {
-            // 此时缺口侧少一个黑节点，另一侧原本黑高更大，兄弟不可能为 NIL。
-            bool left = gap == parent->left;
-            Node* sibling = left ? parent->right : parent->left;
-            if (isRed(sibling)) {
-                // 1. 红兄弟上升，换成黑兄弟。
-                paint(sibling, BLACK);
-                paint(parent, RED);
+        while (gap != root && !isRed(gap)) {
+            bool left = gap == parent->left;  // 缺口在左边吗？
+            Node* brother = left ? parent->right : parent->left;
+            // 删除前两侧黑高相等。既然这边少了一个黑节点，对面一定有实际的兄弟。
+
+            // ① 红兄弟。让它变黑并上升，换一个黑兄弟，再判断下面的情况。
+            if (isRed(brother)) {
+                brother->red = false;
+                parent->red = true;
                 if (left) rotateLeft(parent);
                 else rotateRight(parent);
-                sibling = left ? parent->right : parent->left;
+                brother = left ? parent->right : parent->left;  // 旋转后兄弟变了。
             }
 
-            Node* nearChild = left ? sibling->left : sibling->right;
-            Node* farChild = left ? sibling->right : sibling->left;
+            // 兄弟的两个孩子叫侄子。缺口在左时，兄弟的左孩子更近，右孩子更远。
+            Node* nearChild = left ? brother->left : brother->right;
+            Node* farChild = left ? brother->right : brother->left;
+
+            // ② 两个侄子都黑。兄弟变红，两侧就一样高了。但整棵子树还少一个黑。
             if (!isRed(nearChild) && !isRed(farChild)) {
-                // 2. 两侄都黑：兄弟一侧也减去一个黑节点，缺口上移。
-                paint(sibling, RED);
-                gap = parent;
+                brother->red = true;
+                gap = parent;               // 把缺口移到父亲这一层。
                 parent = gap->parent;
                 continue;
             }
+
+            // ③ 只有近侄红。先绕兄弟转一次，把红色移到远侧。
             if (!isRed(farChild)) {
-                // 3. 只有近侄红：旋转后，原兄弟就成了红色远侄。
-                paint(nearChild, BLACK);
-                paint(sibling, RED);
-                if (left) rotateRight(sibling);
-                else rotateLeft(sibling);
-                farChild = sibling;
-                sibling = nearChild;
+                nearChild->red = false;
+                brother->red = true;
+                if (left) rotateRight(brother);
+                else rotateLeft(brother);
+                farChild = brother;         // 原兄弟降下来，成为新的红色远侄。
+                brother = nearChild;        // 原近侄升上去，成为新的黑兄弟。
             }
-            // 4. 远侄红：兄弟接替父的位置，父和远侄都变黑，缺口消失。
-            paint(sibling, parent->color);
-            paint(parent, BLACK);
-            paint(farChild, BLACK);
+
+            // ④ 远侄红。兄弟继承父亲的颜色，父亲转到缺口这边补黑，远侄也补黑。
+            brother->red = parent->red;
+            parent->red = false;
+            farChild->red = false;
             if (left) rotateLeft(parent);
             else rotateRight(parent);
-            return;
+            return;                          // 两侧黑高恢复，修复完成。
         }
-        paint(gap, BLACK);  // 红孩子补黑，或缺口已到根
+        // 红孩子接替黑节点时，直接染黑即可。若缺口到了根，所有路径一起少一个黑。
+        if (gap != nullptr) gap->red = false;
     }
 
-    static void destroy(Node* node) {
-        if (!node) return;
-        destroy(node->left);
-        destroy(node->right);
-        delete node;
+    // 中序遍历来源树。p 是当前读到的节点，插入的是数据，两棵树不会共用节点。
+    void insertAll(const Node* p) {
+        if (p == nullptr) return;
+        insertAll(p->left);
+        insert(p->key, p->meaning);
+        insertAll(p->right);
     }
 
-    static void inorder(const Node* node, std::vector<std::pair<Key, Value>>& output) {
-        if (!node) return;
-        inorder(node->left, output);
-        output.emplace_back(node->key, node->value);
-        inorder(node->right, output);
-    }
-
-    // 传入祖先限定的开区间，返回子树黑高；NIL 不计入黑高。
-    static std::size_t inspect(const Node* node, const Node* parent,
-                               const Key* low, const Key* high,
-                               std::size_t depth, Report& report) {
-        if (!node) return 0;
-        if (node->parent != parent) {
-            report.errors.push_back("父指针错误");
-            return 0;
-        }
-        ++report.size;
-        report.height = std::max(report.height, depth);
-        if ((low && !(*low < node->key)) || (high && !(node->key < *high)))
-            report.errors.push_back("键不在祖先限定的范围内");
-        if (node->color != RED && node->color != BLACK)
-            report.errors.push_back("颜色非法");
-        if (isRed(node) && isRed(parent))
-            report.errors.push_back("相邻红节点");
-        auto left = inspect(node->left, node, low, &node->key, depth + 1, report);
-        auto right = inspect(node->right, node, &node->key, high, depth + 1, report);
-        if (left != right) report.errors.push_back("左右子树黑高不等");
-        return left + (node->color == BLACK ? 1 : 0);
+    // 后序释放以 p 为根的子树。先处理两个孩子，最后才能释放父亲。
+    void destroy(Node* p) {
+        if (p == nullptr) return;
+        destroy(p->left);
+        destroy(p->right);
+        delete p;
     }
 };

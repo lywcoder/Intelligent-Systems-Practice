@@ -24,14 +24,16 @@ endfunction()
 
 add_executable(heap heap/main.cpp)
 add_executable(traffic traffic/main.cpp)
-foreach(lab IN ITEMS books dict)
-    add_executable(${lab} ${lab}/main.cpp)
-    if(BUILD_TESTING)
-        lab_test(${lab}_test ${lab}/test.cpp)
+add_executable(books books/main.cpp)
+add_executable(dict dict/main.cpp)
+if(BUILD_TESTING)
+    lab_test(books_test books/test.cpp)
+    # 图书程序回放菜单，红黑树直接核对 main.cpp 的固定输出。
+    foreach(lab IN ITEMS books dict)
         add_test(NAME ${lab}_console
             COMMAND ${CMAKE_COMMAND} -DLAB=${lab} "-DAPP=$<TARGET_FILE:${lab}>"
                     "-DOUTPUT=${PROJECT_BINARY_DIR}" -P ui/check_console.cmake
             WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
-    endif()
-endforeach()
+    endforeach()
+endif()
 

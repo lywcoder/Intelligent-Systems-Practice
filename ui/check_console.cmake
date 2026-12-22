@@ -1,10 +1,10 @@
-# 各菜单使用真实的标准输入；按顺序核对关键行，避免把测试绑死在整段界面文案上。
+# 按顺序核对关键输出。红黑树的固定样例不需要输入。
 if(LAB STREQUAL "books")
     set(input "\n\n3\n030\nA01\n2028-02-29\n5\n030\n4\n030\nA01\n5\n100\n5\n010\n0\n")
     set(expected "现存：0  总库存：1" "不能清除库存" "现存：1  总库存：1" "向左借一棵子树" "提升它成为新根" "<050 | 070>")
 elseif(LAB STREQUAL "dict")
-    set(input "1\n1\n30\n1\n10\n1\n20\n0\n2\n1\ntree\n树木\n6\nTREE 树\nedge 边\n.\n2\nTree\n0\n0\n")
-    set(expected "左旋" "右旋" "根: 20 [黑]" "新增 1，覆盖 1" "tree → 树")
+    set(input "")
+    set(expected "root = 20" "root = 10" "30 not found" "tree = 树" "leaf = 叶子")
 else()
     message(FATAL_ERROR "Unknown lab: ${LAB}")
 endif()
