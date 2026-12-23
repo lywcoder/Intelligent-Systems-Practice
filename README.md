@@ -6,13 +6,13 @@
 
 ## 先跑起来
 
-**Windows + MinGW** 下双击 [run.cmd](./run.cmd)。选 1 打开[二项堆演示](./heap/index.html)，选 6 打开[红黑树演示](./dict/index.html)。两个 HTML 都可以单独双击。选择控制台程序或测试时才调用 CMake 编译。按 `T` 运行测试，按 `0` 退出。
+**Windows + MinGW** 下双击 [run.cmd](./run.cmd)。选 1 打开[二项堆演示](./heap/index.html)，选 6 打开[红黑树演示](./dict/index.html)。选 7 打开[B+ 树演示](./books/index.html)。三个 HTML 都可以单独双击。选择控制台程序或测试时才调用 CMake 编译。按 `T` 运行测试，按 `0` 退出。
 
 | 菜单 | 项目与中文教程 | 第一次操作 | 预期观察 |
 |---|---|---|---|
 | 1 / 5 | [18 · 二项堆](./heap/README.md) | 选 1 在网页点「合并 B → A」，或选 5 直接运行 C++ 测试 | 网页合并后得到根为 3 的 B₄，C++ 小样例输出 `1 3 5 15 20` |
 | 2 | [19 · 全国交通咨询](./traffic/README.md) | 选 `1` 查询，再按 **5 次回车**接受默认值 | 北京到上海：最快 280 分钟、最省 150 元、最少 0 次换乘，分别是三个方案 |
-| 3 | [21 · B+ 树图书管理](./books/README.md) | 两次回车载入四阶样例，选 `5` 注销 `100`，再选 `5` 注销 `010` | 根从 `<070>` 变为 `<050>`，再收缩为 `<050 \| 070>` |
+| 3 / 7 | [21 · B+ 树图书管理](./books/README.md) | 选 7 看分裂、借位、合并，或选 3 后两次回车载入四阶样例，选 `5` 注销 `100`，再选 `5` 注销 `010` | 根从 `<070>` 变为 `<050>`，再收缩为 `<050 \| 070>` |
 | 4 / 6 | [26 · 红黑树与英汉词典](./dict/README.md) | 选 4 运行固定样例，或选 6 在网页点「插入」加入 20 | 先左旋再右旋，20 成为黑根，左右孩子为红色的 10 和 30 |
 
 二项堆和红黑树的 C++ 样例直接输出结果，交互操作在网页中进行。图书、词典、堆只保留**本次运行**的状态。交通数据是虚构样例，修改后用菜单 `8` 导出、下次用 `7` 导入。
@@ -32,13 +32,14 @@ ctest --test-dir build --output-on-failure
 # 从下面任选一条启动，不需要依次执行
 Start-Process .\heap\index.html
 Start-Process .\dict\index.html
+Start-Process .\books\index.html
 .\build\heap.exe
 .\build\traffic.exe
 .\build\books.exe
 .\build\dict.exe
 ~~~
 
-Linux / macOS 用 `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`，再执行同样的构建和测试命令。用 `./build/heap`、`./build/traffic`、`./build/books`、`./build/dict` 运行。二项堆演示页可在浏览器中离线打开。
+Linux / macOS 用 `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`，再执行同样的构建和测试命令。用 `./build/heap`、`./build/traffic`、`./build/books`、`./build/dict` 运行。三个演示页均可离线打开。
 
 **没用过 CMake？** 单独编译交通题可以运行 `g++ -std=c++17 traffic/main.cpp -o traffic_demo.exe`，再执行 `.\traffic_demo.exe`。四道题各有一个 `main`，请分开编译。
 
@@ -70,7 +71,7 @@ Linux / macOS 用 `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`，再执行�
 
 ### 第三站：把 B+ 树和图书业务分开
 
-从 [图书菜单](./books/main.cpp) 的借书分支进入 [Library](./books/model.hpp)，再到 [BPlusTree](./books/tree.hpp)。沿调用链回答三个问题：
+从 [图书菜单](./books/main.cpp) 的借书分支进入 [Library](./books/model.hpp)，再到 [BPlusTree](./books/b_plus_tree.hpp)。也可以对照[普通 B 树](./books/b_tree.hpp)观察中间键的位置。沿调用链回答三个问题：
 
 1. 谁负责根据书号找到记录？树从根向下，用分隔键排除不相关的孩子，直到叶子。
 2. 谁决定能不能借？图书业务检查库存、书证和日期，不由树决定。

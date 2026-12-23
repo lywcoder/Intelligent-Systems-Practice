@@ -1,5 +1,5 @@
 #pragma once
-#include "tree.hpp"
+#include "b_plus_tree.hpp"
 #include <limits>  // 查询 int 能保存的最大库存量。
 
 // 图书馆只管库存和登记。树负责根据书号定位记录，借还时树形不变。

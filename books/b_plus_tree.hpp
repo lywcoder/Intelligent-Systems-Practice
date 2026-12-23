@@ -6,6 +6,15 @@
 #include <utility>    // move 把书和它的借阅记录一起移走，省去逐条复制。
 #include <vector>
 
+// B+ 树按书号索引图书，单独包含这个头文件就能建树，不依赖控制台或 Library。
+// 从四阶树开始练习。依次插入 010、020、030、040 后，根会出现分隔键 030。
+// B+ 树在右叶中仍保留 030 的完整记录。对照 b_tree.hpp，B 树会把 030 移到根。
+// 建树示例
+//   BPlusTree tree(4);                              // 内部节点最多有 4 个孩子。
+//   tree.Insert({"010", "数据结构", "严蔚敏", 1, 1, {}});
+//   Book* book = tree.Search("010");                // 查看记录的地址，查不到时为空。
+//   tree.Delete("010");                             // 删除后不能再使用上面的地址。
+
 // 一条登记对应借出的一本书。同一张书证可以有多条登记。
 struct Loan {
     std::string card;  // 借书人的书证号，保留前导零。
@@ -74,7 +83,7 @@ class BPlusTree {
     int nextId = 1;  // 下一个新节点的编号，合并后不重复使用旧编号。
 
 public:
-    int order;                       // 阶数 M，内部节点最多有 M 个孩子。
+    const int order;                 // 阶数 M，内部节点最多有 M 个孩子。
     BPlusNode* root;                 // 空树也保留一片空叶子作为根。
     std::size_t size = 0;            // 不同书号的数量，增购同一本书不会增加它。
     std::vector<int> path;           // 本次操作开始时，从根到目标叶的节点编号。
@@ -213,6 +222,7 @@ private:
     BPlusNode* split(BPlusNode* left) {
         BPlusNode* right = new BPlusNode(nextId++, left->leaf); // 两边类型相同。
         std::size_t mid = (left->count() + 1) / 2;            // 5 项分成左 3、右 2。
+        // 叶子搬图书记录，内部节点搬整棵子树。搬完后两边各自重建分隔键。
         moveTail(left, mid, right);
         if (left->leaf) {
             right->next = left->next;  // 先保存旧后继，再接入新叶，防止丢失后半条链。
@@ -228,6 +238,7 @@ private:
             root->children.push_back(left);
             left->parent = root;
         }
+        // 父节点只接收新孩子，分隔键稍后从右孩子的 minimum 复制，不从叶子删键。
         BPlusNode* parent = left->parent;        // 接收新孩子的父节点
         std::size_t pos = childIndex(left) + 1;  // 新孩子紧跟在左半边之后。
         parent->children.insert(parent->children.begin() + pos, right);
@@ -235,6 +246,8 @@ private:
         return right;  // Insert 接着检查父节点，最后统一刷新上层分隔键。
     }
 
+    // 例如 [010] 与 [030 040 050]，向右借后变为 [010 030] 与 [040 050]。
+    // 父分隔键随之从 030 改为 040。这里不需要像 B 树那样把父键搬下来。
     // node 缺一项，向相邻兄弟 sibling 借。fromLeft 表示兄弟是否在左边。
     // 向左借最后一项，放到自己开头。向右借第一项，放到自己末尾。
     void borrowFrom(BPlusNode* node, BPlusNode* sibling, bool fromLeft) {
@@ -252,6 +265,8 @@ private:
                         (node->leaf ? "一条记录。" : "一棵子树。"));
     }
 
+    // 例如 [010] 与 [030 040] 合并为 [010 030 040]。父键 030 只是索引，
+    // 不需要再插入一次，否则书号就重复了。
     // 合并 parent 的两个相邻孩子。i 是左孩子下标，右孩子的内容全部移入左边。
     void merge(BPlusNode* parent, std::size_t i) {
         BPlusNode* left = parent->children[i];       // 合并后保留的节点
