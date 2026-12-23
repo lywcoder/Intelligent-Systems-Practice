@@ -1,35 +1,34 @@
 # 智能系统综合实践 · 数据结构与算法
 
-按[课程原题](./系统综合实践-25级.docx)的题号组织。四个 C++17 程序负责实现算法与业务，五个独立 HTML 用来观察每一步。第一次学习可先在网页预测结果，再打开同一题的 C++ 对照。
+四道[课程实践题](./系统综合实践-25级.docx)都可直接在 **C++17 终端** 中操作。输入自己的数据，程序会按真实结构打印树、森林、叶链或有向路线。无需打开浏览器。
 
-**[启动器](./run.cmd) · [教学代码与可视化规范](./docs/teaching-guide.md) · [四题演示与验收手册](./docs/plan.md) · [编译与测试](#build) · [常见问题](#faq)**
+**[启动器](./run.cmd) · [教学规范](./docs/teaching-guide.md) · [四题验收手册](./docs/plan.md) · [编译与测试](#build) · [常见问题](#faq)**
 
 ## 选择一道题
 
-Windows 下双击 `run.cmd`，直接按一个键，无需回车。下表数字都是**启动器按键**。进入交通或图书程序后，按该程序的提示输入并回车，输入 `0` 返回启动器。
+Windows 下双击 `run.cmd`，直接按数字，无需回车。进入题目后，每项输入用回车确认。下表中的箭头表示下一行输入，同行的空格保留。题内输入 `0` 返回启动器，再按 `0` 退出。
 
-| 题目与中文教程 | 网页演示 | C++ 控制台 | 第一次观察什么 |
-|---|---|---|---|
-| [18 · 二项堆](./heap/README.md) | `1` [堆操作](./heap/index.html) | `5` [固定样例](./heap/main.cpp) | 将 25 降为 1，观察它经过 12、7、3，连线保持不变 |
-| [19 · 全国交通咨询](./traffic/README.md) | `8` [Dijkstra 推演](./traffic/Dijkstra.html) · `9` [交通网络](./traffic/index.html) | `2` [查询与时刻表](./traffic/main.cpp) | 对比最快、最便宜和最少中转，试着把 07:00 改为 07:11 |
-| [21 · 图书管理](./books/README.md) | `7` [B+ 树](./books/index.html) | `3` [借还与索引](./books/main.cpp) | 网页按“分裂”，观察书号 100 如何触发叶子和父节点连续分裂 |
-| [26 · 英汉词典](./dict/README.md) | `6` [红黑树与词典](./dict/index.html) | `4` [固定样例](./dict/main.cpp) | 数字树插入 20，先左旋再右旋，20 成为黑根 |
+| 按键与教程 | C++ 交互入口 | 第一次可以这样试 |
+|---|---|---|
+| `1` [二项堆](./heap/README.md) | [双堆森林](./heap/console.cpp) | 输入 `1 → 7 18 12 25` 建树，再输入 `4 → 25 → 1`，观察 1 越过 12、7 成为根 |
+| `2` [全国交通咨询](./traffic/README.md) | [查询与时刻表](./traffic/main.cpp) | 选 `9` 看有向图。选 `1` 后再按五次回车，对照北京到上海的三条路线 |
+| `3` [图书管理](./books/README.md) | [借还与索引](./books/main.cpp) | 连续两次回车载入四阶样例，再输入 `5 → 100 → 5 → 010`，观察借位和根收缩 |
+| `4` [英汉词典](./dict/README.md) | [双词典与数字树](./dict/console.cpp) | 输入 `1 → tree → 树 → 2 → TREE` 查词，选 `8` 切到数字树，分别插入 30、10、20 |
 
-| 其他按键 | 用途 |
-|---|---|
-| `B` | 编译四个 C++ 程序，不启动它们 |
-| `T` | 编译图书与词典，运行两项 CTest。堆、交通和网页按[验收手册](./docs/plan.md)检查 |
-| `R` / `D` | 用记事本打开本说明 / 打开存放规范和验收手册的 `docs` 目录 |
-| `0` | 退出启动器 |
+按 `B` 编译全部四题，按 `T` 编译并运行四项控制台测试。`R` 用记事本打开总说明，`D` 打开规范和验收手册所在的目录。
 
-**只看网页**可以直接双击 HTML，或在 VS Code 右键选择 **Open with Live Server**。无需编译，不依赖外部脚本。网页与 C++ 各自运行，刷新页面或退出程序会丢失未导出的修改。只有交通项目提供时刻表文件互通。
+二项堆和词典从空结构开始。交通使用内置时刻表，图书可以选择从空树开始。退出后内存数据不保留，交通程序可选 `8` 导出、`7` 导入 TXT。
 
-### 用一次查询串起网页与 C++
+### 固定样例与可选网页
 
-1. 按 `8` 选“机票比价”。直飞上海的 990 元先入堆。继续按“下一步”，看经武汉的 360 + 280 = 640 元为何先出堆。
-2. 按 `9` 选北京到上海、飞机、07:00，切换“最便宜”。点击第二段，核对武汉到上海的票价。改选火车，默认三个方案分别是 **280 分钟、150 元、0 次中转**。
-3. 按 `2` 进入 C++，输入 `1` 并回车，再连续按 **5 次回车**，用默认条件复现火车查询。若想核对机票，把第三个问题“交通工具”改选 `2`。
-4. 想交换数据，在网页“管理时刻表”中导出 TXT，在交通程序中选 `7` 输入下载文件的完整路径。反过来用程序的 `8` 导出，再从网页导入。**启动器的 8 打开算法页，交通程序内的 8 导出文件**。从启动器运行时默认写入项目根目录的 `timetable.txt`，同名文件会被覆盖。
+原来的 [heap/main.cpp](./heap/main.cpp)、[dict/main.cpp](./dict/main.cpp) 保留为手动编译的固定样例。启动器和 CMake 只构建交互程序。下面的命令在项目根目录执行，每个源文件单独编译。
+
+~~~powershell
+g++ -std=c++17 heap/main.cpp -o heap_sample.exe
+g++ -std=c++17 dict/main.cpp -o dict_sample.exe
+~~~
+
+想回看逐步推演时，可以单独打开 [二项堆](./heap/index.html)、[Dijkstra](./traffic/Dijkstra.html)、[交通网络](./traffic/index.html)、[B+ 树](./books/index.html) 或 [红黑树](./dict/index.html)。网页和终端数据各自独立，交通时刻表可通过 TXT 互通。
 
 <a id="build"></a>
 ## 编译与测试
@@ -47,7 +46,7 @@ cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target traffic
 .\build\traffic.exe
 
-# 编译四题，随后运行已注册的两项控制台测试
+# 编译四题，随后运行已注册的四项控制台测试
 cmake --build build --parallel 4
 ctest --test-dir build -C Release --output-on-failure --no-tests=error
 ~~~
@@ -58,13 +57,13 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
 | 目录 | 从入口读到实现 | 分工 |
 |---|---|---|
-| `heap/` | [main.cpp](./heap/main.cpp) → [model.hpp](./heap/model.hpp) | 通过孩子、兄弟指针组织森林。[BinomialHeap.cpp](./heap/BinomialHeap.cpp) 是另一份带 `main` 的独立写法，用链表存孩子，单独编译 |
+| `heap/` | [console.cpp](./heap/console.cpp) → [model.hpp](./heap/model.hpp) | 通过孩子、兄弟指针组织森林。[BinomialHeap.cpp](./heap/BinomialHeap.cpp) 是另一份带 `main` 的独立写法，用链表存孩子，单独编译 |
 | `traffic/` | [main.cpp](./traffic/main.cpp) → [model.hpp](./traffic/model.hpp) | 菜单收集条件，交通图用标准库小根堆实现 Dijkstra，计算等待并回溯路线 |
 | `books/` | [main.cpp](./books/main.cpp) → [model.hpp](./books/model.hpp) → [b_plus_tree.hpp](./books/b_plus_tree.hpp) | 馆藏业务使用 B+ 树，另有 [b_tree.hpp](./books/b_tree.hpp) 对照普通 B 树 |
-| `dict/` | [main.cpp](./dict/main.cpp) → [model.hpp](./dict/model.hpp) → [red_black_tree.hpp](./dict/red_black_tree.hpp) | 词典规范化英文词条，红黑树维护有序索引 |
-| `ui/` | [console.hpp](./ui/console.hpp) · [check_console.cmake](./ui/check_console.cmake) | 交通与图书共用中文输入输出，检查脚本由 [CMakeLists.txt](./CMakeLists.txt) 调用 |
+| `dict/` | [console.cpp](./dict/console.cpp) → [model.hpp](./dict/model.hpp) → [red_black_tree.hpp](./dict/red_black_tree.hpp) | 词典规范化英文词条，红黑树维护有序索引 |
+| `ui/` | [console.hpp](./ui/console.hpp) · [check_console.cmake](./ui/check_console.cmake) | 四题共用中文输入输出，二项堆和词典复用 [prompt.hpp](./ui/prompt.hpp) 读取文本和整数，检查脚本由 [CMakeLists.txt](./CMakeLists.txt) 调用 |
 
-每个 CMake 目标只选本题的 `main.cpp`。直接把所有 `.cpp` 一起编译会出现多个 `main`。
+每个 CMake 目标只编译上表中对应的交互入口。直接把所有 `.cpp` 一起编译会出现多个 `main`。
 
 ## 怎样从“会运行”走到“能自己写”
 
@@ -72,7 +71,7 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
 ### 第一站 · 从接口到存储，读二项堆
 
-先读 [main.cpp](./heap/main.cpp)，看两个小堆如何合并、降键、删除和依次取最小值。再看 [model.hpp](./heap/model.hpp) 中的 `findMin` 和 `removeRoot`。前者找出最小的根，后者删除该根并放回子树。
+先读 [console.cpp](./heap/console.cpp)，用自己的数据合并两个堆，尝试降键、删除和取最小值。再看 [model.hpp](./heap/model.hpp) 中的 `findMin` 和 `removeRoot`。前者找出最小的根，后者删除该根并放回子树。
 
 再回到内部。把 7、18、12、25 逐个插入，观察根表里有哪些树。
 
@@ -144,7 +143,7 @@ gdb .\build-debug\books.exe
 
 | 现象 | 处理方式 |
 |---|---|
-| 网页能打开，C++ 无法编译 | 用上方 `Get-Command` 检查工具。若项目移动过或换过生成器，先用新的构建目录验证，启动器固定使用根目录的 `build` |
+| 控制台程序无法编译 | 用上方 `Get-Command` 检查工具。若项目移动过或换过生成器，先用新的构建目录验证，启动器固定使用根目录的 `build` |
 | `T` 提示没有测试 | 在根目录执行 `cmake -S . -B build -DBUILD_TESTING=ON` 后重新按 `T`。单独运行测试前先构建对应目标 |
 | 编辑器标红，命令行编译正常 | 对照编译器和 clangd 的语言标准、头文件路径与编译命令。根项目使用 C++17 |
 | 中文乱码或文件找不到 | 使用 UTF-8 和支持中文的终端。保留 `ui/console.hpp` 与各题目录的相对位置。交通导入时可输入完整路径 |

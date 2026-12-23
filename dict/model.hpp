@@ -23,6 +23,16 @@ class Dictionary {
     }
 
 public:
+    // 让控制台从根开始只读地画出当前词典。空词典返回空指针。
+    const RedBlackTree<std::string>::Node* root() const {
+        return tree.root;
+    }
+
+    // 清空这一本词典，节点仍由原来的红黑树负责释放。
+    void clear() {
+        tree.clear();
+    }
+
     // 插入英文 word 和中文 meaning。遇到已有的英文，树会更新释义。
     void insert(std::string word, std::string meaning) {
         std::string key = normalize(word);

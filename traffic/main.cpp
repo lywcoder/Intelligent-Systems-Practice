@@ -68,16 +68,40 @@ void printTimetable(const Network& network) {
     }
 }
 
+// 从邻接表直接画出所有城市的出边。每条箭头代表一条有方向的路段。
+void printNetwork(const Network& network) {
+    cout << "\n交通网络 | 起点 --班次--> 终点，括号内为路段 ID\n";
+    if (network.graph().empty()) cout << "暂无城市。\n";
+    for (const auto& city : network.graph()) {
+        cout << city.first << '\n';  // 先显示起点，孤立城市也能看见
+        const auto& services = city.second;
+        if (services.empty()) cout << "  （没有出发班次）\n";
+        // 同一对城市之间允许多条边，逐条列出以便按 ID 删除。
+        for (const Edge& service : services) {
+            cout << "  |-- " << travelModeName(service.mode) << ' ' << service.number
+                 << " --> " << service.to << " (" << service.id << ")\n";
+        }
+    }
+}
+
 // 按实际乘坐顺序显示每一段，区分首次候车、换乘和同一班车中途停靠。
 void printRoute(const Route& route) {
     if (route.legs.empty()) cout << "起终点相同，无需乘车。\n";
+    else {
+        // 用回溯得到的乘坐顺序画路线，随后再列每一段的等待和票价。
+        cout << "路线：" << route.legs.front().edge.from;
+        for (const Leg& leg : route.legs) {
+            cout << " --" << leg.edge.number << "--> " << leg.edge.to;
+        }
+        cout << '\n';
+    }
     // 下标从 0 开始，乘客看到的段号从 1 开始。
     for (std::size_t index = 0; index < route.legs.size(); ++index) {
         const Leg& leg = route.legs[index];  // 本次实际乘坐的这一段
         const Edge& service = leg.edge;      // 时刻表上的固定班次
 
         // 第一段还没有上一班车。以后只有班次号改变才算换乘。
-        string action = "首次候车";
+        string action = service.mode == Mode::Plane ? "首次候机" : "首次候车";
         if (index > 0) {
             action = leg.transfer ? "换乘等待" : "原班经停";
         }
@@ -150,11 +174,13 @@ string nativeFilePath(const string& path) { return path; }
 
 // 按主菜单选择执行一次操作。通过引用修改同一张图，下次查询立即生效。
 void executeMenuChoice(Network& network, const string& choice) {
-    // 1、2 只读取数据，3 到 6 修改内存里的交通图，7、8 读写文件。
+    // 1、2、9 只读取数据，3 到 6 修改内存里的交通图，7、8 读写文件。
     if (choice == "1") {
         queryRoutes(network);
     } else if (choice == "2") {
         printTimetable(network);
+    } else if (choice == "9") {
+        printNetwork(network);  // 每次用最新的时刻表重画
     } else if (choice == "3") {
         // 先建立空城市，之后才能给它添加路段。
         network.addCity(readAnswer("新增城市名"));
@@ -210,7 +236,7 @@ int main() {
         cout << "\n当前 " << network.graph().size() << " 座城市，" << network.count() << " 条路段\n"
              << "1 路线查询   2 城市和时刻表   3 增加城市   4 删除城市\n"
              << "5 增加路段   6 删除路段       7 导入文件   8 导出文件\n"
-             << "0 退出\n";
+             << "9 交通网络图  0 退出\n";
         try {
             // 0 表示正常退出，其他选择交给对应的菜单操作。
             string choice = readAnswer("选择");
