@@ -8,32 +8,48 @@ set "status=0"
 
 :menu
 echo(
-echo   智能系统综合实践    C++17 交互控制台
-echo   ------------------------------------------------------
-echo   [1] 二项堆          双堆森林、合并、降键与删除
-echo   [2] 全国交通咨询    交通网络、时刻表与路线对比
-echo   [3] 图书管理        B+ 树、叶链与借还登记
-echo   [4] 英汉词典        双词典与数字红黑树
-echo   ------------------------------------------------------
-echo   [B] 编译四题    [T] 测试四题    [0] 退出
-echo   [R] 阅读总说明  [D] 打开规范与验收目录
+echo   智能系统综合实践    C++17
+echo   -------------------------------------------------------------------
+echo   项目                控制台操作              HTML 演示
+echo   -------------------------------------------------------------------
+echo   18  二项堆          [1] 双堆森林            [5] 二项堆推演
+echo   19  全国交通咨询    [2] 网络与路线          [6] 交通网络  [9] Dijkstra
+echo   21  图书管理        [3] B+ 树与借还         [7] B+ 树推演
+echo   26  英汉词典        [4] 词典与数字树        [8] 红黑树与词典
+echo   -------------------------------------------------------------------
+echo   [B] 编译四题   [T] 测试四题   [R] 总说明   [D] 规范与验收   [0] 退出
 echo(
-rem choice 返回按键在列表中的位置。先保存它，避免后面的命令改变返回值。
-choice /C 1234BTRD0 /N /M "  直接按键选择 "
+rem 数字 1 到 4 运行 C++，5 到 9 直接用默认浏览器打开本地 HTML。
+choice /C 123456789BTRD0 /N /M "  直接按键选择 "
 set "item=%errorlevel%"
-if "%item%"=="9" goto done
+if "%item%"=="14" goto done
 if "%item%"=="0" goto done
 if "%item%"=="255" goto inputError
 
-if "%item%"=="1" call :runLab heap
-if "%item%"=="2" call :runLab traffic
-if "%item%"=="3" call :runLab books
-if "%item%"=="4" call :runLab dict
-if "%item%"=="5" call :build
-if "%item%"=="6" call :tests
-if "%item%"=="7" start "" notepad.exe "README.md"
-if "%item%"=="8" start "" "%CD%\docs"
+if "%item%"=="1"  call :runLab heap
+if "%item%"=="2"  call :runLab traffic
+if "%item%"=="3"  call :runLab books
+if "%item%"=="4"  call :runLab dict
+if "%item%"=="5"  call :openPage "heap\index.html"
+if "%item%"=="6"  call :openPage "traffic\index.html"
+if "%item%"=="7"  call :openPage "books\index.html"
+if "%item%"=="8"  call :openPage "dict\index.html"
+if "%item%"=="9"  call :openPage "traffic\Dijkstra.html"
+if "%item%"=="10" call :build
+if "%item%"=="11" call :tests
+if "%item%"=="12" start "" notepad.exe "README.md"
+if "%item%"=="13" start "" "%CD%\docs"
 goto menu
+
+:openPage
+rem start 的第一个引号是窗口标题。第二个引号包含网页的完整路径。
+if not exist "%~1" (
+    echo   未找到 %~1，请检查项目文件。
+    exit /b 1
+)
+start "" "%~f1"
+if errorlevel 1 echo   无法打开 %~1，请检查默认浏览器。
+exit /b
 
 :runLab
 rem 只编译当前题，其他题的编译错误不会挡住本次演示。

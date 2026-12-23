@@ -1,19 +1,21 @@
 # 智能系统综合实践 · 数据结构与算法
 
-四道[课程实践题](./系统综合实践-25级.docx)都可直接在 **C++17 终端** 中操作。输入自己的数据，程序会按真实结构打印树、森林、叶链或有向路线。无需打开浏览器。
+四道[课程实践题](#topics)都可直接在 **C++17 终端** 中操作。输入自己的数据，程序会按真实结构打印树、森林、叶链或有向路线。无需打开浏览器。
 
 **[启动器](./run.cmd) · [教学规范](./docs/teaching-guide.md) · [四题验收手册](./docs/plan.md) · [编译与测试](#build) · [常见问题](#faq)**
 
 ## 选择一道题
 
-Windows 下双击 `run.cmd`，直接按数字，无需回车。进入题目后，每项输入用回车确认。下表中的箭头表示下一行输入，同行的空格保留。题内输入 `0` 返回启动器，再按 `0` 退出。
+Windows 下双击 [run.cmd](./run.cmd)。**左列 `1–4` 进入 C++ 终端，右列 `5–8` 打开同一行的 HTML，`9` 单独打开 Dijkstra 推演。** 主菜单直接按键，题内每项输入后按回车。题内输入 `0` 返回启动器，再按 `0` 退出。网页使用默认浏览器，不需要编译。
 
-| 按键与教程 | C++ 交互入口 | 第一次可以这样试 |
-|---|---|---|
-| `1` [二项堆](./heap/README.md) | [双堆森林](./heap/console.cpp) | 输入 `1 → 7 18 12 25` 建树，再输入 `4 → 25 → 1`，观察 1 越过 12、7 成为根 |
-| `2` [全国交通咨询](./traffic/README.md) | [查询与时刻表](./traffic/main.cpp) | 选 `9` 看有向图。选 `1` 后再按五次回车，对照北京到上海的三条路线 |
-| `3` [图书管理](./books/README.md) | [借还与索引](./books/main.cpp) | 连续两次回车载入四阶样例，再输入 `5 → 100 → 5 → 010`，观察借位和根收缩 |
-| `4` [英汉词典](./dict/README.md) | [双词典与数字树](./dict/console.cpp) | 输入 `1 → tree → 树 → 2 → TREE` 查词，选 `8` 切到数字树，分别插入 30、10、20 |
+| 项目与教程 | C++ 交互入口 | HTML 演示 | 第一次可以这样试 |
+|---|---|---|---|
+| [18 · 二项堆](./heap/README.md) | `1` [双堆森林](./heap/console.cpp) | `5` [二项堆推演](./heap/index.html) | 选插入，整行输入 `7 11 15 28 12 25 18 20 21 29 8`，观察 B0、B1、B3 并排显示 |
+| [19 · 全国交通咨询](./traffic/README.md) | `2` [查询与时刻表](./traffic/main.cpp) | `6` [交通网络](./traffic/index.html) · `9` [Dijkstra](./traffic/Dijkstra.html) | 题内选 `9` 看有向图。选 `1` 后再按五次回车，对照北京到上海的三条路线 |
+| [21 · 图书管理](./books/README.md) | `3` [借还与索引](./books/main.cpp) | `7` [B+ 树](./books/index.html) | 连续两次回车载入四阶样例，再依次输入 `5 → 100 → 5 → 010`，观察借位和根收缩 |
+| [26 · 英汉词典](./dict/README.md) | `4` [双词典与数字树](./dict/console.cpp) | `8` [红黑树与词典](./dict/index.html) | 题内输入 `1 → tree → 树 → 2 → TREE` 查词，选 `8` 切到数字树，分别插入 30、10、20 |
+
+二项堆与红黑树由 [tree_view.hpp](./ui/tree_view.hpp) 逐层绘制。根在上，孩子在下，同层节点横向排列。红黑树用 `R` 标红、`B` 标黑。终端太窄时会先概览，再分组展开子树。建议使用 UTF-8 等宽字体的 Windows Terminal 或 VS Code 集成终端。
 
 按 `B` 编译全部四题，按 `T` 编译并运行四项控制台测试。`R` 用记事本打开总说明，`D` 打开规范和验收手册所在的目录。
 
@@ -28,7 +30,7 @@ g++ -std=c++17 heap/main.cpp -o heap_sample.exe
 g++ -std=c++17 dict/main.cpp -o dict_sample.exe
 ~~~
 
-想回看逐步推演时，可以单独打开 [二项堆](./heap/index.html)、[Dijkstra](./traffic/Dijkstra.html)、[交通网络](./traffic/index.html)、[B+ 树](./books/index.html) 或 [红黑树](./dict/index.html)。网页和终端数据各自独立，交通时刻表可通过 TXT 互通。
+也可直接双击 [二项堆](./heap/index.html)、[Dijkstra](./traffic/Dijkstra.html)、[交通网络](./traffic/index.html)、[B+ 树](./books/index.html) 或 [红黑树](./dict/index.html)。网页和终端数据各自独立，交通时刻表可通过 TXT 互通。
 
 <a id="build"></a>
 ## 编译与测试
@@ -150,3 +152,8 @@ gdb .\build-debug\books.exe
 | Live Server 画布空白或页底出现源码 | 直接双击同一个 HTML 对照，再检查浏览器控制台的第一条报错和刷新脚本的位置，参见[页面检查](./docs/teaching-guide.md#visual) |
 
 要修改程序，先读[项目教学规范](./docs/teaching-guide.md)。上课演示或修改后复核，用[四题验收手册](./docs/plan.md)逐项核对。
+
+<a id="topics"></a>
+## 课程原题
+
+[18 · 二项堆](./项目-18-二项堆的实现和分析.md) · [19 · 全国交通咨询](./项目-19-全国交通咨询模拟.md) · [21 · 图书管理](./项目-21-使用b-树实现图书管理基本业务.md) · [26 · 红黑树](./项目-26-红黑树的实现和分析.md)

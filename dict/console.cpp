@@ -1,3 +1,4 @@
+#include "../ui/tree_view.hpp"
 #include "../ui/prompt.hpp"
 #include "model.hpp"  // 直接使用原有的 Dictionary 和 RedBlackTree
 #include <string>
@@ -8,23 +9,58 @@ using prompt::readText;
 
 namespace {
 
-// 数字和单词的节点都有 key、red、left、right，所以共用一套画树方法。
-// prefix 是祖先留下的竖线，side 标明当前节点在父亲的哪一侧。
+// 数字和单词使用同一套布局。数字直接显示，英文长短语用 W1、W2 对照图下的词表。
+string displayKey(int key, int) {
+    return std::to_string(key);
+}
+
+string displayKey(const string& word, int index) {
+    // 超过十列或含多字节字符时，改用短编号，避免宽字符挤歪连接线。
+    if (word.size() > 10 || word.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789 -'") != string::npos) {
+        return "W" + std::to_string(index);
+    }
+    return word;
+}
+
+// 按真实左右指针递归建图。词义单独列出，树中保留键和颜色两个关键信息。
 template<class Node>
-void printTree(const Node* node, const string& prefix = "", const string& side = "根") {
-    if (!node) {
+tree_view::Box makeTree(const Node* node, std::vector<string>& meanings) {
+    const string key = displayKey(node->key, static_cast<int>(meanings.size()) + 1);
+    if (!node->meaning.empty()) {
+        // 普通短词直接显示释义，使用编号的长词同时保留原词。
+        std::ostringstream entry;
+        if (key[0] == 'W') entry << key << "  ";
+        entry << node->key << " = " << node->meaning;
+        meanings.push_back(entry.str());
+    }
+
+    // B 与 R 让不支持颜色的终端也能分清节点。side 保证独生孩子不会画错方向。
+    tree_view::Box box(key + (node->red ? " R" : " B"),
+                       node->red ? tree_view::Style::Red : tree_view::Style::Black);
+    if (node->left) {
+        box.children.push_back(makeTree(node->left, meanings));
+        box.children.back().side = -1;
+    }
+    if (node->right) {
+        box.children.push_back(makeTree(node->right, meanings));
+        box.children.back().side = 1;
+    }
+    return box;
+}
+
+// 从根向下打印一棵红黑树，再输出完整词条。数字树不需要词表。
+template<class Node>
+void printTree(const Node* root) {
+    if (!root) {
         cout << "（空树）\n";
         return;
     }
-
-    // 先画父亲。用文字标红黑，在浅色终端和重定向文件里也能看清。
-    cout << prefix << side << (node->red ? " [红] " : " [黑] ") << node->key;
-    if (!node->meaning.empty()) cout << " = " << node->meaning;
-    cout << '\n';
-
-    // 再画两侧。只有左孩子时也明确标“左”，避免漏掉空孩子后读错方向。
-    if (node->left) printTree(node->left, prefix + (node->right ? "|   " : "    "), "左");
-    if (node->right) printTree(node->right, prefix + "    ", "右");
+    std::vector<string> meanings;          // 顺序与树中长词的编号一致
+    std::vector<tree_view::Box> forest;   // 红黑树只有一个根
+    forest.push_back(makeTree(root, meanings));
+    cout << "B 黑节点   R 红节点\n";
+    tree_view::print(forest);
+    for (const string& entry : meanings) cout << "  " << entry << '\n';
 }
 
 // 依次访问左子树、自己和右子树，得到从小到大的数字或按字母排列的词条。
@@ -103,7 +139,7 @@ int main() {
     RedBlackTree<int> numbers;    // 用于观察纯数字的红黑树
     int active = 0;               // 0 操作 A，1 操作 B
     bool numberMode = false;      // 默认先进入英汉词典
-    cout << "第 26 题 | 红黑树与英汉词典   每缩进一级表示下一层，省略空叶。\n";
+    cout << "第 26 题 | 红黑树与英汉词典   根在上，左小右大，省略空叶。\n";
 
     while (true) {
         // 先展示当前结构，再询问下一步操作。

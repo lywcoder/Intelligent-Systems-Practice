@@ -1,3 +1,4 @@
+#include "../ui/tree_view.hpp"
 #include "../ui/prompt.hpp"
 #include "model.hpp"  // 和原 main.cpp 共用同一套二项堆算法
 #include <set>
@@ -10,27 +11,28 @@ using prompt::parseInteger;
 
 namespace {
 
-// 画一棵树。prefix 保存上层竖线，last 表示这是同一层兄弟中的最后一个。
-void printTree(const Node* node, const string& prefix, bool last) {
-    // 先输出当前键和阶数。Bk 表示这棵子树有 k 个直接孩子。
-    cout << prefix << (last ? "+-- " : "|-- ") << node->key
-         << "  [B" << node->degree << "]\n";
-
-    // 还有兄弟时保留一根竖线。沿 child 向下，沿 sibling 横向走。
-    const string childPrefix = prefix + (last ? "    " : "|   ");
+// 读取真实节点，按从左到右的顺序准备孩子。画图时不移动堆里的任何指针。
+tree_view::Box makeTree(const Node* node) {
+    tree_view::Box box(std::to_string(node->key));
+    // child 是第一个孩子，沿 sibling 走到空指针就读完了这一层兄弟。
     for (const Node* child = node->child; child; child = child->sibling) {
-        printTree(child, childPrefix, child->sibling == nullptr);
+        box.children.push_back(makeTree(child));
     }
+    return box;
 }
 
-// 按阶数从小到大画森林，星号标记本次操作的接收堆。
+// 每个非空根表槽对应一棵独立的树。阶数放在根上方，同一堆的树尽量并排。
 void printHeap(const BinomialHeap& heap, char name, bool selected) {
     cout << (selected ? "\n* " : "\n  ") << "堆 " << name << " | " << heap.count << " 个节点\n";
-    // 根表每个非空槽恰好对应一棵树。
+    std::vector<tree_view::Box> forest;  // 按 B0、B1、B2……从小到大排列
     for (int degree = 0; degree < LEVELS; ++degree) {
         const Node* root = heap.roots[degree];
-        if (root) printTree(root, "  ", true);
+        if (!root) continue;
+        forest.push_back(makeTree(root));
+        forest.back().title = "B" + std::to_string(degree);
+        forest.back().style = tree_view::Style::HeapRoot;
     }
+    tree_view::print(forest);
 }
 
 // 读入一批键。重建时允许沿用当前堆的旧键。
