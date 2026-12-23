@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dijkstra 逐步推演 · 全国交通咨询</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#183345;--sub:#536c7c;--line:#d9e4e8;--green:#007668;--mint:#e6f6f1;--blue:#235da6;--gold:#ac5300}
+body{margin:0;background:#f3f7f8;color:var(--ink);font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1190px;margin:auto;padding:24px 24px 40px}
+header,.row,nav,.controls,.legend,.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,.bar{justify-content:space-between}
+header{margin-bottom:18px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,3vw,31px);line-height:1.32;letter-spacing:-.6px}
+h2{font-size:18px}h3{font-size:16px}
+.logo{width:44px;height:44px;padding:6px;background:var(--green);border-radius:12px}
+small,.sub,.legend{font-size:13px;color:var(--sub)}
+a,button,input,select{font:inherit;font-size:14px;color:inherit;border-radius:8px;border:1px solid #c7d7dd;padding:8px 13px;background:white;max-width:100%}
+a,button,select,summary{cursor:pointer}
+a{text-decoration:none;color:var(--green)}
+button:hover:enabled,a:hover{border-color:var(--green);background:#eef9f6;color:var(--green)}
+button:disabled{opacity:.45;cursor:default}
+button.primary,button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+button.primary:hover:enabled,button[aria-pressed=true]:hover{background:#005c52;color:white}
+:focus-visible{outline:3px solid #efa433;outline-offset:2px}
+.panel{min-width:0;background:white;border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 9px #17394e04;overflow:hidden}
+.bar{padding:14px 20px;border-bottom:1px solid var(--line)}
+.layout{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(342px,1fr);gap:16px;margin:15px 0}
+.map{display:block;width:100%;margin:auto;background:radial-gradient(#dbe6eb 1px,transparent 1.2px) center/20px 20px,#fcfefe}
+.legend{padding:9px 20px;gap:6px 18px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px}
+.tag{padding:3px 9px;border-radius:6px;background:var(--mint);color:var(--green);font-size:13px;font-weight:650}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;text-align:left}
+th,td{padding:9px 18px;border-bottom:1px solid #e6edef}
+th{background:#f7f9fa;font-size:13px;color:var(--sub);font-weight:500}
+tr:last-child td{border-bottom:none}
+code{font-family:Consolas,monospace;color:var(--green)}
+summary{font-weight:600}
+details{padding:14px 20px;margin-top:14px}
+details p{margin-top:10px}
+[hidden]{display:none!important}
+@media(max-width:880px){main{padding:16px}.layout{grid-template-columns:1fr}.map{max-height:360px}}
+@media(max-width:560px){main{padding:12px}.layout{gap:12px;margin:12px 0}.bar,.legend{padding:11px 13px}header{gap:12px;margin:4px 0 12px}a,button,input,select{padding:7px 10px}.logo{width:36px;height:36px}th,td{padding:8px 12px}h2{font-size:16px}.legend{font-size:12px;gap:5px 11px}}
+
+nav{gap:6px}nav button{border-radius:8px}
+aside{padding:19px;display:flex;flex-direction:column}
+#title{margin:10px 0 6px;font-size:21px}
+#explanation{min-height:77px}
+#math{padding:9px 12px;background:#fff4e3;color:#864000;border-radius:7px;margin:10px 0;font-weight:600}
+pre{min-height:116px;white-space:pre-wrap;overflow-wrap:anywhere;background:#173547;color:#e3faf5;font:14px/1.65 Consolas,monospace;padding:12px;border-radius:9px;margin:5px 0 14px}
+#seek{width:100%;accent-color:var(--green);cursor:pointer;margin:15px 0}
+.controls{gap:6px}.controls button{padding:7px 10px}#next{flex:1}
+#heap{border-top:1px solid var(--line);padding:12px 20px}
+#queue{min-height:36px;gap:6px;margin-top:7px}
+#queue span{padding:4px 11px;color:#275593;background:#ecf4ff;font-size:14px;border-radius:7px}
+#queue span:first-child{background:#235da6;color:white}
+#queue span.old{background:#edf0f2;color:#63727b;text-decoration:line-through}
+tr.active{background:#fff5e7}
+#best .done{color:var(--green);font-weight:600}
+@media(max-width:560px){aside{padding:14px}#explanation{min-height:0}.controls button,nav button{font-size:13px;padding:6px 8px}#heap{padding:10px 13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="row"><svg class="logo" viewBox="0 0 36 36" fill="none" stroke="white" stroke-width="2.6" aria-hidden="true"><path d="M8 25V12Q8 7 13 7H24M12 28H23Q28 28 28 23V11M10 26L26 10"/><circle cx="8" cy="28" r="4" fill="#007668"/><circle cx="28" cy="7" r="4" fill="#007668"/></svg><div><h1>Dijkstra 逐步推演</h1><div class="sub">第 19 题　·　从最短路径到交通路线</div></div></div>
+<a href="index.html">交通路线查询　→</a></header>
+<div class="bar panel"><nav aria-label="教学案例"><button id="basic">基础图</button><button id="flight">机票比价</button><button id="blocked">终点不可达</button></nav><span class="sub" id="hint"></span></div>
+<div class="layout">
+<section class="panel">
+<div class="bar"><h2 id="task"></h2><span class="tag" id="unit"></span></div>
+<svg class="map" id="graph" viewBox="0 0 680 320" role="img" aria-label="带有方向和边权的图"></svg>
+<div class="legend"><span><i style="--c:#c16910"></i>正在处理</span><span><i style="--c:#346cb3"></i>待选</span><span><i style="--c:#007668"></i>已确定</span><span>粗绿线为回溯路径</span></div>
+<div id="heap"><div class="bar" style="border:0;padding:0"><h3>小根堆 <code>pending</code></h3><small>按出堆顺序展示，划线表示过期</small></div><div id="queue" class="row"></div></div>
+</section>
+<aside class="panel">
+<div class="row" style="justify-content:space-between"><span class="tag" id="phase"></span><small id="count"></small></div>
+<div aria-live="polite"><h2 id="title"></h2><p id="explanation"></p><div id="math"></div></div>
+<small>对应 model.hpp 的简化伪代码</small><pre id="code"></pre>
+<div style="margin-top:auto"><div class="row" style="justify-content:space-between"><small>← → 键也能切换步骤</small><button id="play">▷ 自动播放</button></div>
+<input id="seek" aria-label="步骤进度" type="range" min="0" value="0">
+<div class="controls"><button id="reset">重来</button><button id="prev">上一步</button><button class="primary" id="next">下一步 →</button><button id="last">看结果</button></div></div>
+</aside>
+</div>
+<section class="panel"><div class="bar"><h2>最优记录 <code>best</code></h2><small id="order"></small></div>
+<div class="scroll"><table><thead><tr><th>顶点 / 状态</th><th>当前最小代价</th><th>前驱</th><th>进度</th></tr></thead><tbody id="best"></tbody></table></div></section>
+<details class="panel" open><summary>为什么取出最小值就能确定它？</summary>
+<p>假设还有一条更短的路。从起点沿这条路走，找到第一个尚未确定的点。它的上一点已确定，连接它的边也已经检查过，所以堆中应该有一项代价不超过这条路的总长度。这与刚取出的有效记录最小相矛盾。这里用到了<strong>所有边权非负</strong>，有负边时不能这样推理。</p>
+<p>发现终点只表示有路可走。试试“机票比价”，直飞的 990 元先进入候选，经武汉的 640 元却会先出堆。堆中的探索顺序也不等于旅行顺序，最终行程要沿前驱倒推。</p></details>
+<details class="panel"><summary>从普通最短路到 C++ 交通项目</summary>
+<p>基础图中一个点对应一个状态。交通项目用 <code>State{city, lastService}</code>，因为在乙站继续坐 B，原先坐 A 的人要换乘，原先坐 B 的人不必换。比价案例把上海的两个到达班次分成两个状态。</p>
+<p><code>takeService</code> 算出实际到达时刻。例如 07:11 到站，07:10 的车要再等 1439 分钟。早到的人可以等待同一班车，所以早到不会使后续选择变差。<code>routeRank</code> 比到达时刻、累计票价或换乘次数，同价或同次数时选早到。</p>
+<p><code>Network::query</code> 负责取最小值和松弛，<code>buildRoute</code> 倒推并翻转行程。普通简单图中用二叉堆通常需要 O((V + E) log V) 时间。项目中要按状态数和实际扫描的出边次数来计算，详见 README。</p></details>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const positions = {A:[65,160],B:[240,59],C:[240,255],D:[440,59],E:[440,255],F:[615,160]};
+const roads = [['A','B',7],['A','C',2],['C','B',2],['B','D',3],['B','E',3],['C','E',6],['D','E',1],['D','F',6],['E','F',2]];
+const flights = {北京:[90,160],武汉:[333,244],直飞:[573,69],联程:[573,244]};
+const tickets = [['北京','直飞',990],['北京','武汉',360],['武汉','联程',280]];
+const labels = {北京:'北京',武汉:'武汉 / CZ201',直飞:'上海 / CA101',联程:'上海 / MU203'};
+let points,edges,frames,lesson,step=0,timer;
+const nameOf = v => lesson==='flight' ? labels[v] : v;
+const pretty = n => n===Infinity?'∞':n;
+
+// 每次操作后复制一份快照，回退和拖动进度条都无需重新计算。
+function solve(start,targets){
+  const distance={}, previous={}, settled=[], queue=[];
+  for(const vertex of Object.keys(points)) distance[vertex]=Infinity;
+  function record(phase,title,text,math,code,current,edge,path=[]){
+    frames.push({phase,title,text,math,code,current,edge,path:[...path],
+      distance:{...distance},previous:{...previous},settled:[...settled],queue:[...queue]});
+  }
+  distance[start]=0;
+  queue.push([start,0]);
+  record('01　初始化','先把起点放入小根堆','距离表示从起点出发的累计代价。现在只知道起点到自己是 0，其余都是 ∞。下一步取出堆顶。',start+' = 0，其他状态 = ∞','best[source] = 0;\npending.push({0, source});',start);
+  while(queue.length){
+    const [u,cost]=queue.shift();
+    if(cost!==distance[u]){
+      record('02　跳过旧记录','跳过 '+u+' 的旧候选','改进距离时新记录也会入堆。旧条目已经失效，直接跳过，不再扫描它的出边。',cost+' > '+distance[u],'if (cost != best[u]) continue;',u);
+      continue;
+    }
+    settled.push(u);
+    const finish=targets.includes(u);
+    record('02　取最小值','确定 '+nameOf(u)+' 的最小代价',finish?'终点以当前最小代价出堆，其他路线继续延伸也不会更小。接下来沿前驱回到起点。':'从全部候选中取累计代价最小的一项。确认它没有过期，再依次检查它的出边。',nameOf(u)+' = '+cost,'u = pending.top();\npending.pop();',u);
+    if(finish){
+      const path=[u];
+      while(path[0]!==start){
+        const child=path[0], parent=previous[child];
+        path.unshift(parent);
+        record('04　回溯',child+' 的前驱是 '+parent,'从终点往回找，每次把前驱放到路线最前面。绿色连线表示已还原的部分。',path.join(' → '),'state = best[state].previous;',parent,null,path);
+      }
+      record('05　完成',lesson==='flight'?'经武汉，节省 350 元':'最短距离为 '+cost,lesson==='flight'?'经武汉的两段票价相加为 360 + 280 = 640 元。直飞的 990 元仍在堆中，已无需继续搜索。':'沿绿色箭头读出最终路线。对照下方的出堆顺序，可以看到有的点被考察过，却没有出现在最终路线里。',(lesson==='flight'?'北京 → 武汉 → 上海':path.join(' → '))+'　共 '+cost+(lesson==='flight'?' 元':''),'return buildRoute(best, state, startTime);',null,null,path);
+      return;
+    }
+    for(const edge of edges){
+      const [from,v,w]=edge;
+      if(from!==u) continue;
+      const old=distance[v], total=cost+w, improve=total<old;
+      if(improve){
+        distance[v]=total;previous[v]=u;
+        queue.push([v,total]);
+        queue.sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0]));
+      }
+      let note=improve?'新走法更短，更新距离和前驱，并把新记录加入小根堆。':'新走法没有更短，保留原来的距离和前驱，不再入堆。';
+      if(improve && targets.includes(v)) note+=' 终点刚入堆，还不能停。';
+      record('03　松弛',u+' → '+v+(improve?'　更新':'　保留'),note,
+        cost+' + '+w+' = '+total+(improve?' < ':' ≥ ')+pretty(old),
+        'if (newCost < best[v]) {\n  best[v] = newCost; prev[v] = u;\n  pending.push({newCost, v});\n}',v,edge);
+    }
+  }
+  record('04　结束','没有通往 F 的路','堆已空，所有可达的点都检查过了。F 的距离仍是无穷大，无法回溯。','best[F] = ∞','return false;');
+}
+
+function draw(frame){
+  const flight=lesson==='flight';
+  let svg='';
+  for(const edge of edges){
+    const [u,v,w]=edge,[x,y]=points[u],[tx,ty]=points[v];
+    const angle=Math.atan2(ty-y,tx-x), c=Math.cos(angle), s=Math.sin(angle);
+    const path=frame.path.some((node,i)=>node===u && frame.path[i+1]===v);
+    const color=path?'#007668':frame.edge===edge?'#bf6000':'#93a9b7';
+    const endX=tx-32*c,endY=ty-32*s;
+    const mx=(x+tx)/2,my=(y+ty)/2;
+    svg+='<path d="M'+x+' '+y+' L'+endX+' '+endY+'" stroke="'+color+'" stroke-width="'+(path||frame.edge===edge?5:2.6)+'"/>'+
+      '<path transform="translate('+endX+' '+endY+') rotate('+angle*180/Math.PI+')" d="M0 0L-13 -6V6Z" fill="'+color+'"/>'+
+      '<rect x="'+(mx-26)+'" y="'+(my-16)+'" width="52" height="32" rx="9" fill="white" stroke="'+color+'"/>'+
+      '<text x="'+mx+'" y="'+(my+7)+'" font-size="20" fill="#193649">'+w+'</text>';
+  }
+  for(const [v,[x,y]] of Object.entries(points)){
+    const color=frame.current===v?'#b65c00':frame.settled.includes(v)?'#007668':frame.distance[v]<Infinity?'#2865ac':'#c3d1d9';
+    const city=flight?nameOf(v).split(' / ')[0]:v;
+    const label=(flight&&v!=='北京'?labels[v].split(' / ')[1]+' · ':'')+pretty(frame.distance[v]);
+    svg+='<circle cx="'+x+'" cy="'+y+'" r="28" fill="'+color+'"/><text x="'+x+'" y="'+(y+7)+'" fill="'+(color==='#c3d1d9'?'#16364a':'white')+'" font-weight="700" font-size="21">'+city+'</text>'+
+      '<text x="'+x+'" y="'+(y+(v==='B'||v==='D'?-38:54))+'" font-size="20" fill="#183345" font-weight="600">'+label+'</text>';
+  }
+  $('graph').innerHTML='<g text-anchor="middle">'+svg+'</g>';
+}
+function render(){
+  const f=frames[step];
+  draw(f);
+  for(const [id,value] of Object.entries({title:f.title,phase:f.phase,math:f.math,explanation:f.text,code:f.code,
+      order:'已确定的顺序　'+(f.settled.join(' → ')||'—'),count:'第 '+(step+1)+' / '+frames.length+' 步'})) $(id).textContent=value;
+  $('queue').innerHTML=f.queue.map(([v,c])=>'<span class="'+(c!==f.distance[v]?'old':'')+'">'+v+' · '+c+'</span>').join('')||'<small>堆为空</small>';
+  $('best').innerHTML=Object.keys(points).map(v=>{
+    const done=f.settled.includes(v);
+    return '<tr class="'+(f.current===v?'active':'')+'"><td>'+nameOf(v)+'</td><td>'+pretty(f.distance[v])+'</td><td>'+(f.previous[v]||'—')+'</td><td class="'+(done?'done':'')+'">'+(done?'已确定':f.distance[v]===Infinity?'未发现':'候选')+'</td></tr>';
+  }).join('');
+  $('seek').value=step;
+  $('prev').disabled=step===0;
+  $('next').disabled=$('last').disabled=step===frames.length-1;
+  if($('next').disabled) pause();
+}
+function pause(){clearInterval(timer);timer=null;$('play').textContent='▷ 自动播放'}
+function go(n){pause();step=Math.max(0,Math.min(frames.length-1,n));render()}
+function selectLesson(id){
+  lesson=id;frames=[];
+  const flight=id==='flight';
+  for(const button of document.querySelectorAll('nav button'))button.setAttribute('aria-pressed',button.id===id);
+  points=flight?flights:positions;
+  edges=flight?tickets:id==='blocked'?roads.filter(e=>e[1]!=='F'):roads;
+  $('task').textContent=flight?'北京 → 上海　最低票价':'A → F　最短路径';
+  $('unit').textContent=flight?'边权为票价（元）':'边权为距离';
+  $('hint').textContent=flight?'上海按到达航班分成两个状态':id==='blocked'?'移除通往 F 的两条边，观察堆何时变空':'边上是权重，点旁是从 A 出发的累计距离';
+  if(flight)solve('北京',['直飞','联程']);else solve('A',['F']);
+  $('seek').max=frames.length-1;go(0);
+}
+for(const button of document.querySelectorAll('nav button'))button.onclick=()=>selectLesson(button.id);
+$('prev').onclick=()=>go(step-1);
+$('next').onclick=()=>go(step+1);
+$('last').onclick=()=>go(frames.length-1);
+$('reset').onclick=()=>go(0);
+$('seek').oninput=()=>go(Number($('seek').value));
+$('play').onclick=()=>{
+  if(timer){pause();return}
+  if(step===frames.length-1)go(0);
+  $('play').textContent='Ⅱ 暂停';
+  timer=setInterval(()=>{step++;render()},2200);
+};
+document.addEventListener('keydown',event=>{
+  if(event.target===$('seek')||event.altKey||event.ctrlKey)return;
+  if(event.key==='ArrowRight')go(step+1);
+  if(event.key==='ArrowLeft')go(step-1);
+});
+selectLesson('basic');
+</script>
+</body>
+</html>

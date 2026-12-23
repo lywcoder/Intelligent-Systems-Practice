@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全国交通咨询 · 路线查询</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#183345;--sub:#536c7c;--line:#d9e4e8;--green:#007668;--mint:#e6f6f1;--blue:#235da6;--gold:#ac5300}
+body{margin:0;background:#f3f7f8;color:var(--ink);font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1190px;margin:auto;padding:24px 24px 40px}
+header,.row,nav,.controls,.legend,.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,.bar{justify-content:space-between}
+header{margin-bottom:18px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,3vw,31px);line-height:1.32;letter-spacing:-.6px}
+h2{font-size:18px}h3{font-size:16px}
+.logo{width:44px;height:44px;padding:6px;background:var(--green);border-radius:12px}
+small,.sub,.legend{font-size:13px;color:var(--sub)}
+a,button,input,select{font:inherit;font-size:14px;color:inherit;border-radius:8px;border:1px solid #c7d7dd;padding:8px 13px;background:white;max-width:100%}
+a,button,select,summary{cursor:pointer}
+a{text-decoration:none;color:var(--green)}
+button:hover:enabled,a:hover{border-color:var(--green);background:#eef9f6;color:var(--green)}
+button:disabled{opacity:.45;cursor:default}
+button.primary,button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+button.primary:hover:enabled,button[aria-pressed=true]:hover{background:#005c52;color:white}
+:focus-visible{outline:3px solid #efa433;outline-offset:2px}
+.panel{min-width:0;background:white;border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 9px #17394e04;overflow:hidden}
+.bar{padding:14px 20px;border-bottom:1px solid var(--line)}
+.layout{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(342px,1fr);gap:16px;margin:15px 0}
+.map{display:block;width:100%;margin:auto;background:radial-gradient(#dbe6eb 1px,transparent 1.2px) center/20px 20px,#fcfefe}
+.legend{padding:9px 20px;gap:6px 18px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px}
+.tag{padding:3px 9px;border-radius:6px;background:var(--mint);color:var(--green);font-size:13px;font-weight:650}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;text-align:left}
+th,td{padding:9px 18px;border-bottom:1px solid #e6edef}
+th{background:#f7f9fa;font-size:13px;color:var(--sub);font-weight:500}
+tr:last-child td{border-bottom:none}
+code{font-family:Consolas,monospace;color:var(--green)}
+summary{font-weight:600}
+details{padding:14px 20px;margin-top:14px}
+details p{margin-top:10px}
+[hidden]{display:none!important}
+@media(max-width:880px){main{padding:16px}.layout{grid-template-columns:1fr}.map{max-height:360px}}
+@media(max-width:560px){main{padding:12px}.layout{gap:12px;margin:12px 0}.bar,.legend{padding:11px 13px}header{gap:12px;margin:4px 0 12px}a,button,input,select{padding:7px 10px}.logo{width:36px;height:36px}th,td{padding:8px 12px}h2{font-size:16px}.legend{font-size:12px;gap:5px 11px}}
+
+.query{padding:13px 18px;gap:12px;align-items:end}
+label{display:grid;gap:4px;font-size:13px;color:var(--sub);flex:1;min-width:110px}
+input,select{min-width:0;width:100%;height:40px;color:var(--ink)}
+.query button{height:40px}
+#swap{min-width:40px;font-size:20px;padding:0}
+#plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:15px}
+.plan{text-align:left;padding:12px 17px;border-radius:12px;border-color:var(--line)}
+.plan strong{display:block;font-size:21px;margin:3px 0;overflow-wrap:anywhere}
+.plan span{display:block;font-weight:600}
+.plan[aria-pressed=true]{background:#e5f6ef;color:#006456;box-shadow:inset 0 0 0 1px var(--green)}
+.plan[aria-pressed=true] span:after{content:'✓';float:right}
+aside{display:flex;flex-direction:column}
+#legs{padding:8px 16px;flex:1}
+.leg+.leg{border-top-color:var(--line)}.leg{display:block;text-align:left;position:relative;width:100%;padding:10px;margin:6px 0;border:1px solid transparent;border-radius:9px}
+.leg b{color:var(--green);margin-right:8px}
+.leg strong,.leg small{display:block;overflow-wrap:anywhere}
+.leg strong{font-size:16px;margin:4px 0}
+.leg.active{border-color:#d79643;background:#fff6e9}
+#summary{padding:14px 20px;background:var(--mint);color:#115d52;font-size:14px;overflow-wrap:anywhere}
+#summary strong{display:block;font-size:17px}
+#focus{padding:10px 18px;background:#f6f9fa;color:var(--sub);font-size:14px;overflow-wrap:anywhere}
+#mapArea{overflow:auto}.map{min-width:480px;max-height:none}
+#notice{color:#8c4100;font-size:14px}
+dialog{width:min(940px,96%);padding:0;border:1px solid var(--line);border-radius:15px;color:var(--ink);max-height:92vh}
+dialog::backdrop{background:#10273566}
+dialog .bar{position:sticky;top:0;background:white;z-index:2}
+.inner{padding:15px 20px}
+.inner .row{align-items:end;margin-bottom:14px}
+#addService{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-items:end}
+#addService label{min-width:0}
+#message{padding:8px 0;color:var(--green);overflow-wrap:anywhere}
+#message.fail{color:#a63b19}
+#records button{padding:3px 8px}
+#records td,#records th{padding:7px 10px}
+#records{max-height:35vh}
+@media(max-width:700px){
+.query{display:grid;grid-template-columns:1fr 38px 1fr;padding:12px;gap:8px}
+.query label{min-width:0}.query label:last-of-type{grid-column:2/4}
+.query .primary{grid-column:1/4}
+#plans{gap:5px}.plan{padding:8px 6px;font-size:13px}.plan strong{font-size:15px}.plan small{font-size:12px}.plan[aria-pressed=true] span:after{display:none}
+.inner{padding:12px}#addService{grid-template-columns:repeat(2,1fr)}.map{min-width:0}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="row"><svg class="logo" viewBox="0 0 36 36" fill="none" stroke="white" stroke-width="2.6" aria-hidden="true"><path d="M8 25V12Q8 7 13 7H24M12 28H23Q28 28 28 23V11M10 26L26 10"/><circle cx="8" cy="28" r="4" fill="#007668"/><circle cx="28" cy="7" r="4" fill="#007668"/></svg><div><h1>全国交通咨询</h1><div class="sub">第 19 题　·　路线查询与时刻表</div></div></div>
+<nav><a href="Dijkstra.html">Dijkstra 推演</a><button id="manage">管理时刻表</button></nav></header>
+<form class="row query panel" id="query">
+<label>起点<select id="from"></select></label><button id="swap" type="button" aria-label="交换起终点" title="交换起终点">⇄</button>
+<label>终点<select id="to"></select></label>
+<label>交通工具<select id="mode"><option value="TRAIN">火车</option><option value="PLANE">飞机</option></select></label>
+<label>最早出发<input id="time" type="time" required value="07:00"></label>
+<button class="primary" id="submit">查询路线</button>
+</form>
+<div id="notice" role="status"></div>
+<nav id="plans" aria-label="切换方案"></nav>
+<div class="layout">
+<section class="panel"><div class="bar"><h2 id="routeTitle"></h2><span id="network" class="tag"></span></div>
+<div id="mapArea"><svg id="graph" class="map" viewBox="0 0 680 404" role="img" aria-label="有向交通网络示意图"></svg></div>
+<div class="legend"><span><i style="--c:#007668"></i>所选路线</span><span><i style="--c:#c16910"></i>当前路段</span><span><i style="--c:#a6b8c4"></i>其他线路</span><span>箭头表示方向</span></div>
+<div id="focus"></div>
+</section>
+<aside class="panel"><div class="bar"><h2>行程明细</h2><button id="whole">显示全程</button></div><div id="legs"></div><div id="summary" aria-live="polite"></div></aside>
+</div>
+<details class="panel"><summary>课堂练习 · 错过一班车，哪条路最快？</summary>
+<p>① 先查北京到上海，选择火车，07:00 出发。最快方案在济南换乘，点击第二段，看看从 08:40 到 09:00 等了多久。</p>
+<p>② 把时间改成 07:11，今天的 G11 已经开走。最快方案改乘 D31，经过天津和徐州，三段的班次号相同，所以中转为 0。</p>
+<p>③ 改选飞机，比较直飞和经武汉的价格。再到“Dijkstra 推演”里选“机票比价”，看程序按什么顺序取出候选。</p>
+<p>④ 在“管理时刻表”中新增火车 G99，北京到上海，10:10 至 15:05，票价 100 元。比较最便宜的路线。删除刚加的路段或恢复样例即可还原。</p></details>
+<p class="sub" style="margin-top:12px">教学用虚构时刻表 · 每天重复开行，允许同一分钟换乘。修改仅在本页有效，导出 TXT 可与 C++ 菜单 7、8 互通。</p>
+</main>
+<dialog id="editor" aria-labelledby="editTitle">
+<div class="bar"><h2 id="editTitle">管理时刻表</h2><button id="close" class="primary">返回查询</button></div>
+<div class="inner">
+<div class="row"><button id="import">导入 TXT</button><input type="file" id="file" accept=".txt,text/plain" hidden><button id="export">导出 TXT</button><button id="reset">恢复样例</button><small>修改立即生效，刷新前请导出保存。</small></div>
+<form class="row" id="cityForm"><label>新城市<input id="city" required placeholder="例如 杭州"></label><button>增加城市</button>
+<label>现有城市<select id="cityList"></select></label><button id="removeCity" type="button">删除城市</button></form>
+<form id="addService">
+<label>交通工具<select id="vehicle"><option value="TRAIN">火车</option><option value="PLANE">飞机</option></select></label>
+<label>班次号<input id="number" required placeholder="G99"></label>
+<label>起点<select id="origin" required></select></label><label>终点<select id="destination" required></select></label>
+<label>出发<input id="depart" type="time" required value="10:10"></label><label>到达<input id="arrive" type="time" required value="15:05"></label>
+<label>票价（元）<input id="price" required inputmode="decimal" placeholder="520.50"></label>
+<button class="primary">添加路段</button>
+</form>
+<div id="message" role="status"></div>
+<div class="scroll" id="records"><table><thead><tr><th>ID</th><th>工具</th><th>班次</th><th>起点 → 终点</th><th>出发 → 到达</th><th>票价</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const sample=`TRAFFIC 1
+CITY 北京
+CITY 上海
+CITY 天津
+CITY 徐州
+CITY 济南
+CITY 南京
+CITY 广州
+CITY 武汉
+TRAIN G11 北京 济南 07:10 08:40 190 s1
+TRAIN G13 济南 上海 09:00 11:40 370 s2
+TRAIN K21 北京 南京 21:00 06:00 110 s3
+TRAIN K23 南京 上海 06:30 09:00 40 s4
+TRAIN D31 北京 天津 08:00 08:40 50 s5
+TRAIN D31 天津 徐州 08:50 11:45 180 s6
+TRAIN D31 徐州 上海 12:00 14:20 160 s7
+TRAIN G32 上海 南京 14:00 15:15 135 s8
+TRAIN G32 南京 北京 15:30 19:40 425 s9
+TRAIN G41 上海 武汉 12:30 17:00 310 s10
+TRAIN G43 武汉 广州 17:30 21:50 360 s11
+TRAIN G44 广州 北京 08:00 16:00 860 s12
+PLANE CA101 北京 上海 08:00 10:10 990 s13
+PLANE CZ201 北京 武汉 08:30 10:40 360 s14
+PLANE MU203 武汉 上海 12:00 13:35 280 s15
+PLANE CA102 上海 北京 18:10 20:35 780 s16
+PLANE CZ305 上海 广州 15:30 18:00 730 s17
+PLANE CZ306 广州 北京 20:00 23:10 850 s18
+`;
+const names=['最快到达','最便宜','最少中转'];
+const maxFare=9223372036854775807n;
+const pad=n=>String(n).padStart(2,'0');
+const timeText=n=>(n<1440?'':n<2880?'次日 ':'第'+(Math.floor(n/1440)+1)+'天 ')+pad(Math.floor(n/60)%24)+':'+pad(n%60);
+const money=c=>String(c/100n)+(c%100n?'.'+pad(c%100n):'');
+const modeName=m=>m==='TRAIN'?'火车':'飞机';
+const duration=n=>(n>=60?Math.floor(n/60)+' 小时 ':'')+(n%60||!n?n%60+' 分':'');
+function fail(reason){throw new Error(reason)}
+function minutes(s){
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))fail('请使用 00:00 至 23:59 的时刻');
+  return Number(s.slice(0,2))*60+Number(s.slice(3));
+}
+function fare(s){
+  if(!/^\d+(\.\d{1,2})?$/.test(s))fail('票价应为非负金额，最多两位小数');
+  const [yuan,part='']=s.split('.');
+  const cents=BigInt(yuan)*100n+BigInt(part.padEnd(2,'0'));
+  if(cents>maxFare)fail('票价过大');
+  return cents;
+}
+function checkName(s){if(!s||/\s/.test(s))fail('名称、班次和 ID 不能为空或含空白')}
+function addCity(data,city){
+  checkName(city);
+  if(data.cities.includes(city))fail('城市已存在');
+  data.cities.push(city);
+}
+function addEdge(data,fields){
+  if(fields.length!==7&&fields.length!==8)fail('路段需要工具、班次、起终点、出发、到达、票价，可选 ID');
+  let [mode,num,from,to,d,a,price,id]=fields;
+  checkName(num);
+  if(!data.cities.includes(from)||!data.cities.includes(to))fail('请先添加起终点城市');
+  if(from===to)fail('路段起终点不能相同');
+  const dep=minutes(d),arr=minutes(a),cents=fare(price);
+  if(dep===arr)fail('单段起止时刻不能相同');
+  if(data.edges.some(e=>e.mode===mode&&e.num===num&&e.from===from&&e.to===to&&e.dep===dep))fail('此班次路段已存在');
+  if(!id){do{id='s'+data.next++}while(data.ids.has(id))}
+  checkName(id);
+  if(data.ids.has(id))fail('重复 ID '+id);
+  data.ids.add(id);
+  data.edges.push({mode,num,from,to,dep,arr,cents,id,run:(arr-dep+1440)%1440});
+  return id;
+}
+function parse(text){
+  const data={cities:[],edges:[],ids:new Set(),next:1};
+  let header=false;
+  text.split(/\r?\n/).forEach((line,index)=>{
+    if(!line.trim())return;
+    const fields=line.trim().split(/\s+/);
+    try{
+      if(!header){
+        if(fields.join(' ')!=='TRAFFIC 1')fail('首行应为 TRAFFIC 1');
+        header=true;
+      }else if(fields[0]==='CITY'&&fields.length===2)addCity(data,fields[1]);
+      else if(['TRAIN','PLANE'].includes(fields[0]))addEdge(data,fields);
+      else fail('记录格式错误');
+    }catch(error){fail('第 '+(index+1)+' 行，'+error.message)}
+  });
+  if(!header)fail('空文件');
+  return data;
+}
+function serialize(data){
+  return ['TRAFFIC 1',...data.cities.map(city=>'CITY '+city),
+    ...data.edges.map(e=>[e.mode,e.num,e.from,e.to,timeText(e.dep),timeText(e.arr),money(e.cents),e.id].join(' '))].join('\n')+'\n';
+}
+let data=parse(sample),results=[],goal=0,chosen=-1,startTime=420;
+
+// 用与 C++ 相同的状态和排名。这里的样例规模小，直接把候选排好序取最小项。
+function search(from,to,mode,start,objective){
+  const rank=r=>[r.arrival,r.fare,r.changes][objective];
+  const compare=(a,b)=>a<b?-1:a>b?1:0;
+  const byRank=(a,b)=>compare(rank(a),rank(b))||a.arrival-b.arrival;
+  const key=r=>JSON.stringify([r.city,r.last]);
+  const source={city:from,last:'',arrival:start,fare:0n,changes:0,wait:0};
+  const pending=[source],best=new Map([[key(source),source]]);
+  while(pending.length){
+    pending.sort((a,b)=>byRank(a,b)||compare(a.city,b.city)||compare(a.last,b.last));
+    const cur=pending.shift();
+    if(best.get(key(cur))!==cur)continue;
+    if(cur.city===to){
+      const legs=[];
+      for(let r=cur;r.previous;r=r.previous)legs.unshift(r);
+      return {...cur,legs};
+    }
+    for(const e of data.edges){
+      if(e.mode!==mode||e.from!==cur.city)continue;
+      const wait=(e.dep-cur.arrival%1440+1440)%1440;
+      const departure=cur.arrival+wait,transfer=cur.last!==''&&e.num!==cur.last;
+      const next={city:e.to,last:e.num,arrival:departure+e.run,fare:cur.fare+e.cents,
+        changes:cur.changes+Number(transfer),previous:cur,edge:e,departure,wait,transfer};
+      const old=best.get(key(next));
+      if(!old||byRank(next,old)<0){best.set(key(next),next);pending.push(next)}
+    }
+  }
+  return null;
+}
+
+// 用户输入只通过 textContent 写入页面，城市名和班次始终按普通文本显示。
+function element(tag,text,parent){
+  const node=document.createElement(tag);
+  node.textContent=text;parent.append(node);return node;
+}
+function svg(tag,attrs,text=''){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+  node.textContent=text;$('graph').append(node);return node;
+}
+function draw(legs){
+  const base=new Map(Object.entries({北京:[82,149],天津:[241,47],徐州:[439,47],上海:[598,149],
+    济南:[340,149],南京:[340,256],武汉:[536,350],广州:[103,350]}));
+  // 飞机的直飞线跨越整张图。把没有航班的城市放在底部，避免误读为经停。
+  if($('mode').value==='PLANE'){
+    for(const [name,xy] of Object.entries({北京:[95,148],上海:[585,148],武汉:[340,42],广州:[340,261],
+       天津:[85,350],济南:[255,350],徐州:[425,350],南京:[595,350]}))base.set(name,xy);
+  }
+  const pos=new Map();
+  let extra=0;
+  const customOnly=!data.cities.some(c=>base.has(c));
+  for(const city of data.cities){
+    if(base.has(city))pos.set(city,base.get(city));
+    else{
+      pos.set(city,[85+170*(extra%4),(customOnly?64:450)+112*Math.floor(extra/4)]);
+      extra++;
+    }
+  }
+  const height=Math.max(404,(customOnly?12:402)+112*Math.ceil(extra/4));
+  $('graph').setAttribute('viewBox','0 0 680 '+height);
+  $('graph').replaceChildren();
+  const active=new Set(legs.map(r=>r.edge.id));
+  const roads=data.edges.filter(e=>e.mode===$('mode').value);
+  const pair=(a,b)=>JSON.stringify([a,b]);
+  const pairs=new Set(roads.map(e=>pair(e.from,e.to)));
+  const drawn=new Set(),labels=[];
+  // 反向路段稍微弯曲，让两个方向的箭头都可以看清。
+  for(const e of [...roads.filter(e=>!active.has(e.id)),...legs.map(r=>r.edge)]){
+    const highlight=active.has(e.id),focused=legs[chosen]?.edge.id===e.id;
+    const key=pair(e.from,e.to);
+    if(drawn.has(key)&&!highlight)continue;
+    drawn.add(key);
+    const [x,y]=pos.get(e.from),[tx,ty]=pos.get(e.to);
+    const angle=Math.atan2(ty-y,tx-x),curve=pairs.has(pair(e.to,e.from))?36:0;
+    // 新增的直达车也可能跨过中间城市。让连线绕开这些站点。
+    let bend=curve;
+    for(const [city,[sx,sy]] of pos){
+      if(city===e.from||city===e.to)continue;
+      const along=(sx-x)*Math.cos(angle)+(sy-y)*Math.sin(angle);
+      const across=(sy-y)*Math.cos(angle)-(sx-x)*Math.sin(angle);
+      if(along>0&&along<Math.hypot(tx-x,ty-y)&&Math.abs(across)<32){
+        bend=112;
+        if((y+ty)/2+Math.cos(angle)*bend/2<28)bend=-112;
+      }
+    }
+    const cx=(x+tx)/2-Math.sin(angle)*bend,cy=(y+ty)/2+Math.cos(angle)*bend;
+    const dir=Math.atan2(ty-cy,tx-cx);
+    const ex=tx-36*Math.cos(dir),ey=ty-36*Math.sin(dir);
+    const color=focused?'#bd5a00':highlight?'#007668':'#adbfcb';
+    const line=svg('path',{d:'M'+x+' '+y+' Q'+cx+' '+cy+' '+ex+' '+ey,fill:'none',stroke:color,'stroke-width':highlight?5:2.4});
+    const tooltip=document.createElementNS('http://www.w3.org/2000/svg','title');
+    tooltip.textContent=e.num+'　'+e.from+' → '+e.to;line.append(tooltip);
+    svg('path',{d:'M0 0L-13 -6V6Z',fill:color,transform:'translate('+ex+' '+ey+') rotate('+dir*180/Math.PI+')'});
+    if(highlight)labels.push([(x+2*cx+tx)/4,(y+2*cy+ty)/4,e.num,color]);
+  }
+  for(const [x,y,num,color] of labels){
+    const width=Math.min(114,Math.max(60,num.length*12+16));
+    svg('rect',{x:x-width/2,y:y-16,width,height:32,rx:8,fill:color});
+    svg('text',{x,y:y+7,'font-size':19,'font-weight':600,fill:'white','text-anchor':'middle'},num.length>8?num.slice(0,7)+'…':num);
+  }
+  for(const [city,[x,y]] of pos){
+    const end=city===$('from').value||city===$('to').value;
+    const onRoute=legs.some(r=>r.edge.to===city||r.edge.from===city);
+    const border=end||onRoute?'#007668':'#adbfcb';
+    svg('rect',{x:x-35,y:y-21,width:70,height:42,rx:21,fill:end?border:'white',stroke:border,'stroke-width':onRoute?3:2});
+    const label=svg('text',{x,y:y+7,'text-anchor':'middle','font-size':city.length>=3?16:20,'font-weight':650,fill:end?'white':onRoute?border:'#536c7c'},city.length>3?city.slice(0,2)+'…':city);
+    const title=document.createElementNS('http://www.w3.org/2000/svg','title');
+    title.textContent=city;label.append(title);
+  }
+}
+function focusLeg(index){
+  chosen=index;
+  const legs=results[goal]?.legs||[];
+  draw(legs);
+  document.querySelectorAll('.leg').forEach((node,i)=>node.classList.toggle('active',index===i));
+  $('whole').disabled=index<0;
+  const r=legs[index];
+  $('focus').textContent=r?r.edge.id+' · '+r.last+'　'+r.edge.from+' → '+r.city+'　等待 '+r.wait+' 分钟 + 运行 '+r.edge.run+' 分钟':
+    legs.length?'点击行程明细中的路段，查看等待和运行时间。':'可在“管理时刻表”里查看或修改路段。';
+}
+function show(){
+  const from=$('from').value,to=$('to').value,mode=$('mode').value;
+  $('routeTitle').textContent=from?from+' → '+to+' · '+modeName(mode):'暂无城市';
+  $('network').textContent=data.cities.length+' 城市 · '+data.edges.filter(e=>e.mode===mode).length+' 条路段';
+  for(const id of ['plans','legs','summary'])$(id).replaceChildren();
+  $('notice').textContent='';
+  const route=results[goal];
+  if(!route){
+    $('summary').textContent=from?'请检查方向和交通工具，或添加连接两地的路段。':'请先添加城市或恢复样例。';
+    element('p',from?'没有可达的'+modeName(mode)+'路线。':'当前时刻表为空。',$('legs'));
+    focusLeg(-1);return;
+  }
+  results.forEach((r,i)=>{
+    const node=element('button','',$('plans'));
+    node.className='plan';node.setAttribute('aria-pressed',goal===i);
+    const price=r.fare>maxFare?'票价超限':'¥'+money(r.fare);
+    const values=[duration(r.arrival-startTime),price,r.changes+' 次中转'];
+    element('span',names[i],node);
+    element('strong',values[i],node);
+    element('small',values.filter((_,j)=>j!==i).join(' · '),node);
+    node.onclick=()=>{goal=i;show()};
+  });
+  if(!route.legs.length)element('p','起终点相同，无需乘车。',$('legs'));
+  let totalWait=0;
+  route.legs.forEach((r,i)=>{
+    totalWait+=r.wait;
+    const button=element('button','',$('legs'));button.className='leg';
+    const action=i===0?(mode==='PLANE'?'首次候机':'首次候车'):r.transfer?'换乘等待':'原班经停';
+    element('b',String(i+1).padStart(2,'0')+'　'+r.last,button);
+    element('span',action+' '+r.wait+' 分钟',button);
+    element('strong',r.edge.from+' '+timeText(r.departure)+' → '+r.city+' '+timeText(r.arrival),button);
+    element('small','运行 '+r.edge.run+' 分钟　·　¥'+money(r.edge.cents)+'　·　'+r.edge.id,button);
+    button.onclick=()=>focusLeg(chosen===i?-1:i);
+  });
+  const elapsed=route.arrival-startTime;
+  element('strong',timeText(route.arrival)+' 到达　·　'+(route.fare>maxFare?'累计票价超限':'¥'+money(route.fare)),$('summary'));
+  element('span','总计 '+elapsed+' 分钟 = 等待 '+totalWait+' + 运行 '+(elapsed-totalWait),$('summary'));
+  focusLeg(-1);
+}
+function query(){
+  if(!$('time').validity.valid){
+    results=[];show();$('legs').replaceChildren();$('summary').replaceChildren();
+    $('notice').textContent='请填写完整的出发时间后再查询。';return;
+  }
+  startTime=minutes($('time').value);
+  results=data.cities.length?names.map((_,i)=>search($('from').value,$('to').value,$('mode').value,startTime,i)):[];
+  show();
+}
+function refresh(){
+  for(const id of ['from','to','origin','destination','cityList']){
+    const old=$(id).value;
+    $(id).replaceChildren(...data.cities.map(c=>new Option(c,c)));
+    if(data.cities.includes(old))$(id).value=old;
+    else if(['to','destination'].includes(id)&&data.cities.length>1)$(id).selectedIndex=1;
+  }
+  $('removeCity').disabled=$('submit').disabled=$('swap').disabled=!data.cities.length;
+  $('rows').replaceChildren();
+  for(const e of data.edges){
+    const row=element('tr','',$('rows'));
+    for(const value of [e.id,modeName(e.mode),e.num,e.from+' → '+e.to,timeText(e.dep)+' → '+timeText(e.dep+e.run),'¥'+money(e.cents)])element('td',value,row);
+    const del=element('button','删除',element('td','',row));
+    del.setAttribute('aria-label','删除路段 '+e.id);
+    del.onclick=()=>{
+      if(!confirm('删除 '+e.id+' '+e.num+' '+e.from+' → '+e.to+'？'))return;
+      data.edges=data.edges.filter(r=>r!==e);data.ids.delete(e.id);
+      refresh();message('已删除 '+e.id);
+    };
+  }
+  query();
+}
+function message(text,error=false){
+  $('message').className=error?'fail':'';
+  $('message').textContent=text;
+}
+$('query').onsubmit=event=>{event.preventDefault();query()};
+$('whole').onclick=()=>focusLeg(-1);
+for(const id of ['from','to','mode','time'])$(id).onchange=query;
+$('time').oninput=query;
+$('swap').onclick=()=>{const from=$('from').value;$('from').value=$('to').value;$('to').value=from;query()};
+$('manage').onclick=()=>{
+  $('origin').value=$('from').value;$('destination').value=$('to').value;$('vehicle').value=$('mode').value;
+  message(data.cities.length+' 座城市，'+data.edges.length+' 条路段');
+  $('editor').showModal();
+};
+$('close').onclick=()=>$('editor').close();
+$('cityForm').onsubmit=event=>{
+  event.preventDefault();
+  try{
+    const city=$('city').value.trim();addCity(data,city);
+    $('city').value='';refresh();$('cityList').value=city;$('destination').value=city;
+    message('已增加城市 '+city);
+  }catch(error){message(error.message,true)}
+};
+$('removeCity').onclick=()=>{
+  const city=$('cityList').value;
+  const removed=data.edges.filter(e=>e.from===city||e.to===city);
+  if(!confirm('删除 '+city+' 和相关的 '+removed.length+' 条路段？'))return;
+  for(const e of removed)data.ids.delete(e.id);
+  data.edges=data.edges.filter(e=>data.ids.has(e.id));
+  data.cities=data.cities.filter(c=>c!==city);
+  refresh();message('已删除 '+city);
+};
+$('addService').onsubmit=event=>{
+  event.preventDefault();
+  try{
+    const id=addEdge(data,['vehicle','number','origin','destination','depart','arrive','price'].map(k=>$(k).value.trim()));
+    refresh();message('已添加路段 '+id+'，返回查询即可查看。');
+    $('records').scrollTop=$('records').scrollHeight;
+  }catch(error){message(error.message,true)}
+};
+$('reset').onclick=()=>{
+  if(!confirm('恢复 8 座城市和 18 条路段？未导出的修改将丢失。'))return;
+  data=parse(sample);$('from').value='';$('to').value='';$('time').value='07:00';$('mode').value='TRAIN';goal=0;
+  refresh();message('已恢复样例');
+};
+$('export').onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([serialize(data)],{type:'text/plain;charset=utf-8'}));
+  link.download='timetable.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const file=$('file').files[0];if(!file)return;
+  try{
+    const candidate=parse(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()));
+    if(!confirm('用文件中的 '+candidate.cities.length+' 座城市和 '+candidate.edges.length+' 条路段替换当前时刻表？'))return;
+    data=candidate;refresh();message('已导入 '+file.name);
+  }catch(error){message('导入失败，原数据已保留。'+error.message,true)}
+  finally{$('file').value=''}
+};
+refresh();
+</script>
+</body>
+</html>

@@ -17,15 +17,21 @@ namespace traffic {
 // 一次查询固定一种交通工具。查询目标决定优先队列先处理哪条路线。
 enum class Mode { Train, Plane };
 enum class Goal { Fastest, Cheapest, Transfers };
-constexpr int day = 24 * 60;  // 一天 1440 分钟
+constexpr int minutesPerDay = 24 * 60;  // 一天 1440 分钟
 
 // 把 HH:MM 转成从当天零点起算的分钟数，例如 07:30 对应 450。
-inline int parseClock(const std::string& s) {
-    if (s.size() != 5 || s[2] != ':' ||
-        s.substr(0, 2).find_first_not_of("0123456789") != std::string::npos ||
-        s.find_first_not_of("0123456789", 3) != std::string::npos)
+inline int parseClock(const std::string& text) {
+    // 先检查长度和冒号，防止截取到不存在的位置。
+    if (text.size() != 5 || text[2] != ':')
         throw std::invalid_argument("时刻必须写成 HH:MM，例如 07:05");
-    int hour = std::stoi(s.substr(0, 2)), minute = std::stoi(s.substr(3));
+    // 小时和分钟各占两位，只接受数字。
+    const std::string digits = text.substr(0, 2) + text.substr(3);
+    if (digits.find_first_not_of("0123456789") != std::string::npos)
+        throw std::invalid_argument("时刻必须写成 HH:MM，例如 07:05");
+
+    // 分别读出小时和分钟，校验范围后统一换算为分钟。
+    const int hour = std::stoi(text.substr(0, 2));
+    const int minute = std::stoi(text.substr(3));
     if (hour >= 24 || minute >= 60)
         throw std::invalid_argument("时刻超出 00:00 至 23:59 的范围");
     return hour * 60 + minute;
@@ -34,23 +40,28 @@ inline int parseClock(const std::string& s) {
 // 实际行程可以跨天。整除得到经过的天数，取余得到当天的时刻。
 inline std::string clockText(long long time) {
     std::ostringstream out;
-    if (time / day == 1) out << "次日 ";
-    if (time / day >= 2) out << "第" << time / day + 1 << "天 ";
-    out << std::setfill('0') << std::setw(2) << time % day / 60
+    const auto elapsedDays = time / minutesPerDay;  // 已经走过几个完整的 24 小时
+    if (elapsedDays == 1) out << "次日 ";
+    if (elapsedDays >= 2) out << "第" << elapsedDays + 1 << "天 ";
+    // 不足两位时补零，例如 8 点 5 分显示为 08:05。
+    out << std::setfill('0') << std::setw(2) << time % minutesPerDay / 60
         << ':' << std::setw(2) << time % 60;
     return out.str();
 }
 
 // 直接把十进制字符串补齐到“分”，避免浮点数乘以 100 的舍入误差。
 inline long long parsePrice(const std::string& price) {
-    auto dot = price.find('.');
+    // 按小数点拆成整数部分和小数部分。没有小数点就按整元处理。
+    const auto dot = price.find('.');  // 没有小数点时返回 string::npos
     std::string yuan = price.substr(0, dot);
     std::string fraction = dot == std::string::npos ? "" : price.substr(dot + 1);
+    // 拒绝负数、空金额、小数点后没有数字或超过两位小数的输入。
     if (yuan.empty() || (dot != std::string::npos && fraction.empty()) ||
         fraction.size() > 2 || (yuan + fraction).find_first_not_of("0123456789") != std::string::npos)
         throw std::invalid_argument("票价应为非负金额，最多两位小数");
     fraction.resize(2, '0');  // 例如 12.5 元，拼接 "12" 和 "50" 得到 1250 分
     try {
+        // 把拼好的数字串一次性读成整数分。
         return std::stoll(yuan + fraction);
     } catch (const std::out_of_range&) {
         throw std::invalid_argument("票价过大");
@@ -60,6 +71,7 @@ inline long long parsePrice(const std::string& price) {
 // 计算时用整数分，显示和写文件时还原成两位小数的元。
 inline std::string priceText(long long cents) {
     std::ostringstream out;
+    // 整除得到元，余数是分。5 分要显示为 0.05 元。
     out << cents / 100 << '.' << std::setfill('0') << std::setw(2) << cents % 100;
     return out.str();
 }
@@ -73,67 +85,75 @@ struct Edge {
     long long cents;          // 本段票价，单位为分
 
     // 例如 23:00 到次日 01:00，加一天再取余得到 120 分钟。
-    int duration() const { return (arrive - depart + day) % day; }
+    int duration() const { return (arrive - depart + minutesPerDay) % minutesPerDay; }
 };
 
 // 实际乘坐的一段。这里的出发、到达时间从第一天零点起算，能区分今天和明天。
 struct Leg {
-    Edge edge;
+    Edge edge;  // 本段使用的时刻表记录，包含班次、起终点和票价
     long long departure, arrival, wait;  // 实际出发、实际到达、上车前等待的分钟数
     bool transfer;                      // 是否更换了班次
 };
 
 // 整条行程。总耗时包括第一次候车、途中等待和各段运行时间。
 struct Route {
-    long long start, arrival, cents, wait;
-    int transfers;
+    long long start;     // 最早允许出发的时刻
+    long long arrival;   // 抵达终点的实际时刻
+    long long cents;     // 全程票价（分）
+    long long wait;      // 全程等待（分钟），包括首次候车和同号经停
+    int transfers;       // 班次号改变了几次
     std::vector<Leg> legs;  // 按乘车顺序排列
 
+    // 用绝对时刻相减，跨夜也能得到完整耗时。
     long long duration() const { return arrival - start; }
 };
 
 class Network {
     using Graph = std::map<std::string, std::vector<Edge>>;
-    Graph adj;  // 城市 -> 从该城出发的全部路段，允许平行边
-    std::map<std::string, std::string> origin;  // 记录 ID -> 起点
-    std::size_t nextId = 1;
+    Graph outgoing;  // 城市 -> 从该城出发的全部路段，允许平行边
+    std::map<std::string, std::string> originById;  // 记录 ID -> 起点
+    std::size_t nextId = 1;  // 自动生成路段编号 s1、s2……
 
     // 文件用空白分隔字段，因此名称中不能再含空白。
-    static void checkName(const std::string& s) {
-        if (s.empty() || s.find_first_of(" \t\r\n\f\v") != std::string::npos)
+    static void checkName(const std::string& name) {
+        if (name.empty() || name.find_first_of(" \t\r\n\f\v") != std::string::npos)
             throw std::invalid_argument("城市、班次号、记录 ID 不能为空或含空白");
     }
 
     // 先确认城市存在，避免查询时意外创建新的城市。
     void requireCity(const std::string& city) const {
-        if (!adj.count(city)) throw std::invalid_argument("没有城市：" + city);
+        if (!outgoing.count(city)) throw std::invalid_argument("没有城市：" + city);
     }
 
 public:
     // 菜单可以查看时刻表和路段数量，修改统一走下面的增删函数。
-    const Graph& graph() const { return adj; }
-    std::size_t count() const { return origin.size(); }
+    const Graph& graph() const { return outgoing; }
+    // 每条路段只有一个 ID，所以索引的大小就是路段总数。
+    std::size_t count() const { return originById.size(); }
 
+    // 新增孤立城市。名称合法且未被占用时才创建出边表。
     void addCity(const std::string& city) {
         checkName(city);
-        if (adj.count(city)) throw std::invalid_argument("城市已存在：" + city);
-        adj[city] = {};  // 新城市还没有出发的班次，邻接表为空
+        if (outgoing.count(city)) throw std::invalid_argument("城市已存在：" + city);
+        outgoing[city] = {};  // 新城市还没有出发的班次，邻接表为空
     }
 
+    // 删除城市时也要删除所有相关路段，包括从别处开来的车。
     void removeCity(const std::string& city) {
         requireCity(city);
-        // 遍历所有城市，同时清理进出该城的路段和对应 ID。
-        for (auto& cityEdges : adj) {
-            auto& edges = cityEdges.second;
-            auto removed = std::remove_if(edges.begin(), edges.end(), [&](const Edge& e) {
-                if (e.from != city && e.to != city) return false;
-                origin.erase(e.id);
-                return true;
-            });
-            // remove_if 把保留的边移到前面，erase 才真正缩短数组。
-            edges.erase(removed, edges.end());
+        // 逐个城市检查出边。留下的路段按原顺序放回，避免边遍历边删除。
+        for (auto& cityEntry : outgoing) {
+            std::vector<Edge> remaining;
+            for (const Edge& service : cityEntry.second) {
+                if (service.from == city || service.to == city) {
+                    originById.erase(service.id);  // 同步清掉路段 ID
+                } else {
+                    remaining.push_back(service);
+                }
+            }
+            cityEntry.second.swap(remaining);  // 用保留的路段替换原表
         }
-        adj.erase(city);
+        outgoing.erase(city);  // 所有进出边都处理完，再删除城市
     }
 
     // 添加单向路段。先检查两端城市和时刻，再写入起点的出边表。
@@ -145,35 +165,43 @@ public:
         requireCity(to);
         if (from == to) throw std::invalid_argument("路段起终点不能相同");
         checkName(number);
-        int d = parseClock(depart), a = parseClock(arrive);
-        if (d == a) throw std::invalid_argument("单段起止时刻不能相同");
-        long long cents = parsePrice(price);
-        auto& edges = adj.at(from);
+        // 统一转换单位，单段旅程必须大于 0 且短于一天。
+        const int departureTime = parseClock(depart);
+        const int arrivalTime = parseClock(arrive);
+        if (departureTime == arrivalTime) throw std::invalid_argument("单段起止时刻不能相同");
+        const long long cents = parsePrice(price);  // 本段价格，单位为分
+        auto& edges = outgoing.at(from);  // 引用起点的出边表，修改会保留
         // 相同起终点可以有多趟车，但同一班次同一时刻的路段不能重复录入。
-        for (const auto& e : edges) {
-            if (e.mode == mode && e.number == number && e.to == to && e.depart == d)
+        for (const Edge& service : edges) {
+            if (service.mode == mode && service.number == number &&
+                service.to == to && service.depart == departureTime)
                 throw std::invalid_argument("此班次的同一发车路段已存在");
         }
         // 未指定 ID 时按 s1、s2……编号，跳过已经被占用的编号。
         if (id.empty()) {
-            do { id = "s" + std::to_string(nextId++); } while (origin.count(id));
+            do { id = "s" + std::to_string(nextId++); } while (originById.count(id));
         }
         checkName(id);
-        if (origin.count(id)) throw std::invalid_argument("记录 ID 重复：" + id);
-        edges.push_back({mode, id, number, from, to, d, a, cents});
-        origin[id] = from;
+        if (originById.count(id)) throw std::invalid_argument("记录 ID 重复：" + id);
+        // 出边表供查询使用，ID 索引供按编号删除使用。
+        edges.push_back({mode, id, number, from, to, departureTime, arrivalTime, cents});
+        originById[id] = from;
         return id;
     }
 
     // 先按 ID 找到出发城市，再删除这一段，保留同一班次的其他路段。
     void remove(const std::string& id) {
-        auto it = origin.find(id);
-        if (it == origin.end()) throw std::invalid_argument("没有路段：" + id);
-        auto& edges = adj.at(it->second);
-        auto pos = std::find_if(edges.begin(), edges.end(),
-                                [&](const Edge& e) { return e.id == id; });
-        edges.erase(pos);
-        origin.erase(it);
+        const auto origin = originById.find(id);
+        if (origin == originById.end()) throw std::invalid_argument("没有路段：" + id);
+        // 只搜索这个起点的出边。删除后迭代器失效，所以立即返回。
+        auto& edges = outgoing.at(origin->second);
+        for (auto position = edges.begin(); position != edges.end(); ++position) {
+            if (position->id == id) {
+                edges.erase(position);
+                originById.erase(origin);
+                return;
+            }
+        }
     }
 
     // 找到路线时把行程写入 result 并返回 true，不可达时返回 false。
@@ -183,119 +211,190 @@ public:
     // 键盘录入和文件导入共用一套路段语法。
     std::string readEdge(Mode mode, std::istream& in) {
         std::string number, from, to, depart, arrive, price, id, extra;
+        // 先读六个必填字段，再尝试读取可选的路段 ID。
         if (!(in >> number >> from >> to >> depart >> arrive >> price))
             throw std::invalid_argument("缺少字段：班次号 起点 终点 出发 到达 票价 [ID]");
         if (in >> id >> extra) throw std::invalid_argument("路段字段过多");
+        // 最多七个字段。把合法输入交给 add 统一检查并存入图中。
         return add(mode, number, from, to, depart, arrive, price, id);
     }
 
+    // 下面三项分别对应导入、导出和首次启动，实现在算法之后。
     void load(std::istream& in);
     void save(std::ostream& out) const;
     static Network example();
 };
 
-// Dijkstra 算法。每次从候选路线中取出最优的一条，再尝试向下一站延伸。
+// -------------------- Dijkstra 用到的三种数据 --------------------
+// ① 状态回答“人在哪里，刚才坐的哪趟车”。同城不同班次必须分开记录。
+// 例如到乙后要坐 B，之前坐 A 的人要换车，之前坐 B 的人却不必换。
+struct State {
+    std::string city;         // 当前位置
+    std::string lastService;  // 上一班次号，只有起点为空
+
+    // map 需要稳定的键顺序。先按城市、再按班次排列，与票价高低无关。
+    bool operator<(const State& other) const {
+        if (city != other.city) return city < other.city;
+        return lastService < other.lastService;
+    }
+};
+
+// 非负票价用更宽的正数范围暂存。超过 long long 上限时保留一个标记，
+// 避免加法溢出后把昂贵路线误认为最便宜。只有最终选中它才需要报错。
+using Fare = unsigned long long;
+constexpr Fare fareLimitExceeded = static_cast<Fare>(std::numeric_limits<long long>::max()) + 1;
+
+// ② 一条记录回答“怎样到这里，花费多少”。每个状态只保留当前最好的一条。
+struct RouteRecord {
+    long long arrival;  // 从第一天零点起算的到达分钟数，跨天也能比较
+    Fare totalFare;     // 从起点到此处的总票价，单位为分
+    int transfers;      // 已更换班次的次数
+    State previous;     // 前驱状态，回溯时用它寻找上一站
+    Leg lastLeg;        // 从前驱到这里实际乘坐的那一段
+};
+
+// ③ 排名决定堆顶是谁。pair 先比第一项，再比第二项，两项都是越小越好。
+using Rank = std::pair<Fare, long long>;
+
+// 给定一条记录和本次查询目标，返回“主要代价、到达时刻”。
+inline Rank routeRank(const RouteRecord& record, Goal goal) {
+    // 最快比较绝对到达时刻。所有方案的起始时刻相同，早到就等于耗时短。
+    Fare primaryCost = static_cast<Fare>(record.arrival);
+    if (goal == Goal::Cheapest) primaryCost = record.totalFare;
+    if (goal == Goal::Transfers) primaryCost = record.transfers;
+    // 同价或同换乘次数时，选较早到达的走法。
+    return {primaryCost, record.arrival};
+}
+
+// 堆中只存入队时的排名和状态。完整路线记录留在 best 中。
+struct Candidate {
+    Rank rank;    // 当时的排名，用它识别过期候选
+    State state;  // 这条候选路线到达的城市和班次
+
+    // 配合 std::greater 组成小根堆。排名相同就按状态顺序取出。
+    bool operator>(const Candidate& other) const {
+        if (rank != other.rank) return rank > other.rank;
+        return other.state < state;
+    }
+};
+
+// 试乘一条出边，算出到达下一站的记录。这里只做计算，是否采用由松弛决定。
+inline RouteRecord takeService(const State& currentState, const RouteRecord& current,
+                               const Edge& service) {
+    // 1. 时刻表每天重复。只在算等待时取余，不能丢掉已经过去的天数。
+    const int minuteOfDay = static_cast<int>(current.arrival % minutesPerDay);
+    int waitMinutes = service.depart - minuteOfDay;
+    if (waitMinutes < 0) waitMinutes += minutesPerDay;  // 错过今天，改坐明天
+    // 恰好赶上则等待为 0。例如 08:40 到站，09:00 发车，等待 20 分钟。
+    const long long departure = current.arrival + waitMinutes;
+    const long long arrival = departure + service.duration();
+
+    // 2. 第一次上车不算换乘。连续乘 D31 的三段也只算同一班车。
+    const bool changesService = !currentState.lastService.empty()
+                             && currentState.lastService != service.number;
+    int transferCount = current.transfers;
+    if (changesService) ++transferCount;
+
+    // 3. 累计票价。两个加数之和最多等于 unsigned long long 的上限。
+    Fare totalFare = current.totalFare + static_cast<Fare>(service.cents);
+    if (totalFare > fareLimitExceeded) totalFare = fareLimitExceeded;
+
+    // 4. 记下“从哪个状态来、坐的哪一段”，以后能沿这条线索倒推。
+    Leg actualLeg{service, departure, arrival, waitMinutes, changesService};
+    return {arrival, totalFare, transferCount, currentState, actualLeg};
+}
+
+// 已经确定终点后，沿前驱还原行程。best 只读，倒退的是局部变量 state。
+inline Route buildRoute(const std::map<State, RouteRecord>& best, State state, int startTime) {
+    // 1. 终点记录里已经有总价、到达时刻和换乘次数。
+    const RouteRecord& destination = best.at(state);
+    if (destination.totalFare == fareLimitExceeded) {
+        throw std::overflow_error("最优行程的累计票价超过可表示范围");
+    }
+    Route route{};
+    route.start = startTime;
+    route.arrival = destination.arrival;
+    route.cents = static_cast<long long>(destination.totalFare);
+    route.transfers = destination.transfers;
+
+    // 2. 起点没有上一班次。同城查询直接跳过，行程为空、等待为 0。
+    while (!state.lastService.empty()) {
+        const RouteRecord& step = best.at(state);
+        route.legs.push_back(step.lastLeg);  // 先拿到最后一段
+        route.wait += step.lastLeg.wait;     // 累加候车、经停和换乘等待
+        state = step.previous;               // 退回上一站
+    }
+
+    // 3. 倒推得到 G13、G11，翻转才是乘客真正的上车顺序 G11、G13。
+    std::reverse(route.legs.begin(), route.legs.end());
+    return route;
+}
+
+// -------------------- 核心算法：先读这个循环，再读上面的辅助函数 --------------------
+// 在指定交通工具下，从 from 出发到 to，按 goal 寻找最优路线。
+// time 是能出发的最早时刻。成功时写入 result，不可达时返回 false。
 inline bool Network::query(const std::string& from, const std::string& to, Mode mode,
                            Goal goal, const std::string& time, Route& result) const {
+    // 第 1 步：初始化。先确认城市存在，再把起点放进小根堆。
     requireCity(from);
     requireCity(to);
-    int start = parseClock(time);
-
-    // 1. 到同一城市的两趟车要分开记录。晚到的那趟可能原车继续开往终点，
-    //    如果只保留最早到达该城市的车，就可能漏掉零换乘路线。
-    using State = std::pair<std::string, std::string>;  // 城市、上一班次
-    // 用比合法票价上限多 1 的值代表“超限”。票价非负，超限后不可能降回来。
-    using Cost = unsigned long long;
-    constexpr Cost overLimit = Cost(std::numeric_limits<long long>::max()) + 1;
-    // 每个状态只保存当前最优记录和它的来路，无须复制整条路径。
-    struct Label {
-        long long arrival;  // 到达当前城市的绝对分钟数
-        Cost cents;         // 到这里为止花了多少钱
-        int transfers;      // 到这里为止换了几次车
-        State previous;     // 上一个状态，用于从终点倒推
-        Leg leg;  // 从 previous 到达当前状态的最后一段
-    };
-    // 2. pair 先比较第一项，相等时比较第二项。因此同价或同换乘次数时选早到的。
-    using Rank = std::pair<Cost, long long>;
-    auto rank = [goal](const Label& label) -> Rank {
-        Cost first = label.arrival;
-        if (goal == Goal::Cheapest) first = label.cents;
-        if (goal == Goal::Transfers) first = label.transfers;
-        return {first, label.arrival};  // 主目标相同时优先早到
-    };
-
-    // 3. 小根堆存放待处理的路线。起点没有上一班车，初始花费和换乘次数均为 0。
-    using Item = std::pair<Rank, State>;
-    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> pending;
-    std::map<State, Label> best;
-    State source{from, ""};
-    best[source] = {start, 0, 0, {}, {}};
-    pending.push({rank(best.at(source)), source});
+    const int startTime = parseClock(time);
+    const State source{from, ""};  // 尚未上车，上一班次为空
+    std::map<State, RouteRecord> best;  // 查不到的状态相当于距离为无穷大
+    std::priority_queue<Candidate, std::vector<Candidate>, std::greater<Candidate>> pending;
+    best[source] = {startTime, 0, 0, {}, {}};  // 已花 0 分，换乘 0 次，没有前驱
+    pending.push({routeRank(best.at(source), goal), source});
 
     while (!pending.empty()) {
-        // 先复制堆顶再弹出。旧记录可能仍在堆中，取出后与最新排名核对。
-        Rank key = pending.top().first;
-        State state = pending.top().second;
+        // 第 2 步：从所有候选中取出累计代价最小的状态。先复制再弹出。
+        const Candidate candidate = pending.top();
         pending.pop();
-        const auto& current = best.at(state);
-        if (key != rank(current)) continue;  // 后来找到更好的走法，此堆项已过期
+        const State& currentState = candidate.state;
+        const RouteRecord& current = best.at(currentState);
 
-        // 4. 第一次弹出有效的终点记录就得到了最优解。此时再还原整条路线。
-        if (state.first == to) {
-            if (current.cents == overLimit)
-                throw std::overflow_error("最优行程的累计票价超过可表示范围");
-            result = {start, current.arrival, static_cast<long long>(current.cents),
-                      0, current.transfers, {}};
-            // 从终点沿前驱走回起点，同时累加等待时间。同城查询会直接跳过循环。
-            while (state != source) {
-                const auto& step = best.at(state);
-                result.legs.push_back(step.leg);
-                result.wait += step.leg.wait;
-                state = step.previous;
-            }
-            std::reverse(result.legs.begin(), result.legs.end());  // 恢复乘坐顺序
+        // 改进路线时会重新入堆，旧条目还在。遇到旧排名就跳过。
+        if (candidate.rank != routeRank(current, goal)) continue;
+
+        // 第 3 步：有效的终点出堆才能停。第一次发现终点时仍可能有捷径。
+        // 例如直飞上海 990 元先入堆，之后经武汉只花 360 + 280 = 640 元。
+        if (currentState.city == to) {
+            result = buildRoute(best, currentState, startTime);
             return true;
         }
 
-        // 5. 逐条检查当前城市的出边，计算能赶上的最近一班。
-        for (const auto& e : adj.at(state.first)) {
-            if (e.mode != mode) continue;  // 全程只乘一种交通工具
-            // 恰好赶上时等待 0 分钟。若今天已经发车，就等到明天同一时刻。
-            long long wait = (e.depart - current.arrival % day + day) % day;
-            long long departure = current.arrival + wait;
-            long long arrival = departure + e.duration();
-            // 首次上车和同号经停都不算换乘。
-            bool transfer = !state.second.empty() && state.second != e.number;
-            // 两项之和至多为 unsigned long long 的最大值，不会回绕。
-            Cost cost = std::min(overLimit, current.cents + Cost(e.cents));
-            Label next{arrival, cost, current.transfers + transfer,
-                       state, {e, departure, arrival, wait, transfer}};
+        // 第 4 步：遍历当前城市的出边，只考虑本次选择的交通工具。
+        for (const Edge& service : outgoing.at(currentState.city)) {
+            if (service.mode != mode) continue;
+            const State nextState{service.to, service.number};
+            const RouteRecord next = takeService(currentState, current, service);
+            const Rank newRank = routeRank(next, goal);
 
-            // 6. 松弛：第一次到达或找到了更优路线时，更新最优记录并加入堆。
-            State dest{e.to, e.number};
-            auto old = best.find(dest);
-            if (old == best.end() || rank(next) < rank(old->second)) {
-                best[dest] = next;
-                pending.push({rank(next), dest});
+            // 第 5 步：松弛。若首次到达，或新走法严格更优，才替换记录。
+            // 两边都指向同一个 nextState 才能比较。排名相等时保留原来的前驱。
+            const auto old = best.find(nextState);
+            if (old == best.end() || newRank < routeRank(old->second, goal)) {
+                best[nextState] = next;              // 连同前驱和乘车段一起更新
+                pending.push({newRank, nextState});  // 以后从这里继续搜索
             }
         }
     }
-    return false;  // 已用尽所有候选路线，终点仍不可达
+    // 第 6 步：堆空了也没取到终点，说明没有符合条件的路线。
+    return false;
 }
 
 // 先读到临时图中，某一行出错时原来的时刻表仍然可用。
 inline void Network::load(std::istream& in) {
-    Network candidate;
-    std::string line;
-    int lineNo = 0;
-    bool header = false;
+    Network candidate;     // 暂存新图，失败时不影响原图
+    std::string line;      // 每次读取一整行
+    int lineNo = 0;        // 用于提示哪行写错了
+    bool header = false;   // 是否读过版本声明 TRAFFIC 1
     while (std::getline(in, line)) {
         ++lineNo;
         // 兼容 Windows 编辑器保存的 UTF-8 文件头。
         if (lineNo == 1 && line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
         std::istringstream row(line);
-        std::string type, value, extra;
-        if (!(row >> type)) continue;
+        std::string type, value, extra;  // 记录类型、版本或城市名、多余字段
+        if (!(row >> type)) continue;  // 略过空行
         try {
             // 第一行是版本号，随后用 CITY 声明城市，用 TRAIN 或 PLANE 添加路段。
             if (!header) {
@@ -307,14 +406,16 @@ inline void Network::load(std::istream& in) {
                     throw std::invalid_argument("CITY 后只写一个城市名");
                 candidate.addCity(value);
             } else if (type == "TRAIN" || type == "PLANE") {
+                // 把剩余字段按键盘录入时的相同顺序解析。
                 candidate.readEdge(type == "TRAIN" ? Mode::Train : Mode::Plane, row);
             } else {
                 throw std::invalid_argument("未知的记录类型：" + type);
             }
-        } catch (const std::invalid_argument& e) {
-            throw std::invalid_argument("第 " + std::to_string(lineNo) + " 行：" + e.what());
+        } catch (const std::invalid_argument& error) {
+            throw std::invalid_argument("第 " + std::to_string(lineNo) + " 行：" + error.what());
         }
     }
+    // 区分正常读到末尾和磁盘读取失败。
     if (in.bad() || !in.eof()) throw std::runtime_error("无法读取时刻表");
     if (!header) throw std::invalid_argument("空文件，缺少 TRAFFIC 1");
     *this = std::move(candidate);  // 所有行都通过校验后，才替换原图
@@ -323,13 +424,14 @@ inline void Network::load(std::istream& in) {
 // 先写城市再写路段，保证下次导入路段时两端城市已经存在。
 inline void Network::save(std::ostream& out) const {
     out << "TRAFFIC 1\n";
-    for (const auto& city : adj) out << "CITY " << city.first << '\n';
-    for (const auto& city : adj) {
-        for (const auto& e : city.second) {
-            out << (e.mode == Mode::Train ? "TRAIN " : "PLANE ")
-                << e.number << ' ' << e.from << ' ' << e.to << ' '
-                << clockText(e.depart) << ' ' << clockText(e.arrive) << ' '
-                << priceText(e.cents) << ' ' << e.id << '\n';
+    for (const auto& city : outgoing) out << "CITY " << city.first << '\n';
+    // 固定时刻表只写钟面时间，次日标记在查询时再计算。
+    for (const auto& city : outgoing) {
+        for (const Edge& service : city.second) {
+            out << (service.mode == Mode::Train ? "TRAIN " : "PLANE ")
+                << service.number << ' ' << service.from << ' ' << service.to << ' '
+                << clockText(service.depart) << ' ' << clockText(service.arrive) << ' '
+                << priceText(service.cents) << ' ' << service.id << '\n';
         }
     }
     if (!out) throw std::runtime_error("写入时刻表失败");
@@ -365,9 +467,10 @@ PLANE CA102 上海 北京 18:10 20:35 780 s16
 PLANE CZ305 上海 广州 15:30 18:00 730 s17
 PLANE CZ306 广州 北京 20:00 23:10 850 s18
 )");
-    Network g;
-    g.load(input);
-    return g;
+    // 内置文本也走导入流程，保证两种数据来源遵循相同的规则。
+    Network network;
+    network.load(input);
+    return network;
 }
 
 }  // namespace traffic
