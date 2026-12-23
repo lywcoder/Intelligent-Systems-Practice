@@ -4,14 +4,14 @@
 
 ### 先跑起来
 
-这是一个 C++17 控制台程序，不用安装第三方库。从项目根目录打开 PowerShell，使用 MinGW 编译、运行：
+在 Windows 上双击项目根目录的 [run.cmd](../run.cmd)，按 `3`。也可以从项目根目录打开 PowerShell，用 MinGW 单独编译并运行图书程序。
 
 ```powershell
 g++ -std=c++17 -Wall -Wextra -pedantic books/main.cpp -o books_demo.exe
 .\books_demo.exe
 ```
 
-如果已用[根目录的 CMake 配置](../CMakeLists.txt)和 MinGW 构建，直接启动 `.\build\books.exe` 即可。程序不读写馆藏文件；退出后本次数据不保留。
+在 VS Code 中运行 [main.cpp](./main.cpp) 即可。它包含 `model.hpp`，后者再包含 `tree.hpp`。两个头文件没有程序入口，无需单独运行。项目统一用 C++17 构建，图书模块也能用 C++11 或 C++14 编译。程序退出后，馆藏和借阅数据随之清空。
 
 1. 连按两次回车，使用四阶树和十种样例书。先选 `6` 看全部书目，再选 `1`、输入 `070`，看相等时查找走向哪个孩子。
 2. 选 `5`，输入 `100`，观察内部节点借位。再选 `5`，输入 `010`，观察合并和树高变化。第 2 节解释原因。
@@ -22,7 +22,6 @@ g++ -std=c++17 -Wall -Wextra -pedantic books/main.cpp -o books_demo.exe
 | 1 | [树与记录](./tree.hpp) | 先看节点，接着读 `locate → Search → Insert → split → Delete → fixUnderflow → Ascend` |
 | 2 | [图书业务](./model.hpp) | 观察 `Library` 如何区分新书、增购和借还 |
 | 3 | [交互入口](./main.cpp) | `operate` 分派菜单，`showNode` 递归打印真实孩子，`showTree` 沿真实叶链输出编号 |
-| 4 | [自动测试](./test.cpp) | 用独立的有序表和递归检查器验证树，而不是只看打印结果 |
 
 ## 1. 先读懂一棵树
 
@@ -91,7 +90,7 @@ g++ -std=c++17 -Wall -Wextra -pedantic books/main.cpp -o books_demo.exe
 |---|---|---|
 | `Search(id)` | 内部节点用 `upper_bound` 找第一个严格大于目标的分隔键；叶内用 `lower_bound` 找第一个大于等于目标的位置并比较 | `Book*`，未命中为 `nullptr` |
 | `Insert(record)` | 按 `record.id` 定位，插入有序位置；上溢则分裂，向上检查父节点 | 新记录的引用 `Book&`；空键、重复键报错 |
-| `Delete(id)` | 从叶中移除；下溢则先借后并，必要时层层向上修复 | `std::optional<Book>`，包含被删记录，未命中为 `std::nullopt` |
+| `Delete(id)` | 从叶中移除；下溢则先借后并，必要时层层向上修复 | 删除成功返回 `true`，没有这个书号返回 `false` |
 | `Ascend()` | 到最左叶，顺着 `next` 读出所有记录 | 按书号升序的 `std::vector<Book>` 副本，空树返回空向量 |
 
 插入上溢时，令当前项数为 s，左边保留 ⌈s/2⌉ 项，其余给右边。叶子上溢时 s=M，内部节点上溢时 s=M+1。叶分裂要把新叶接在原叶与原后继之间。根分裂是唯一增加树高的情形。
@@ -100,9 +99,11 @@ g++ -std=c++17 -Wall -Wextra -pedantic books/main.cpp -o books_demo.exe
 
 **容易漏掉的情况：没有下溢也要刷新祖先。** 例如将 [30 40 50] 中的 30 删除后仍有两条，四阶无需借位，但通往它的分隔键必须改成 40。`refreshToRoot` 负责沿父指针逐层更新。
 
-### 为什么有两种指针？
+### 谁来释放节点？
 
-根和孩子由 `std::unique_ptr<BPlusNode>` 独占，父节点销毁时会自动释放它的子树。`parent`、`next` 只用来导航，不负责释放。内部节点借位移动的是孩子的所有权，而不是复制一棵子树；借位后 `refresh()` 把父指针改向新父亲。叶子合并时先让左叶的 `next` 指向右叶的后继，再从父节点删去右叶，避免叶链指向已经释放的对象。
+沿 `children` 从根出发，每个节点只会到达一次。树销毁时，`clear` 先递归释放孩子，再释放当前节点。向上找父亲用 `parent`，横向找下一片叶子用 `next`。如果释放时也沿这两条路走，就会绕回已经访问过的节点。
+
+合并时，`moveTail` 把右边的记录或孩子移到左边。叶子需要接好 `next`，内部节点需要用 `refresh` 更新孩子的父指针。最后从父节点移除右孩子的指针，再释放右节点。根收缩时只释放旧根，唯一的孩子继续作为新根。
 
 ## 4. 如何保证账目一致
 
@@ -117,13 +118,13 @@ g++ -std=c++17 -Wall -Wextra -pedantic books/main.cpp -o books_demo.exe
 | 借阅 | `borrow(id, card, due)` | 现存量大于 0 才能借；登记非空书证与真实日历日期 YYYY-MM-DD，现存量减 1 |
 | 归还 | `returnBook(id, card)` | 匹配本书和书证，删除一条登记，现存量加 1；无匹配则不改账 |
 | 清除库存 | `remove(id)` | 注销整种书，而非减 1 本；为避免遗失借阅记录，未还清时拒绝注销 |
-| 全部书目 | `list()` | 调用 `Ascend()`，不会覆盖最近一次操作的讲解 |
+| 全部书目 | `tree.Ascend()` | 从最左叶开始，沿叶链按序收集记录 |
 
 模型允许同一书证借同一种书的多本副本。归还时按登记先后顺序一次核销一条。日期检查年月日和闰年，不拿系统日期判断是否过期。书号和书证号去除首尾空白后按字符串处理，保留前导零；例如 `01`、`1` 是两个书号，`10` 排在 `2` 前面。若希望排序与数值大小一致，录入时统一位数，例如 002、010。
 
 查找、入库、借还返回的指针或引用只用于当下读取。叶内向量插入、删除、分裂后，原地址可能失效；想保留操作前的状态就复制一份 `Book`，想查最新状态就再次按号查找。不要直接改叶中的书号或库存。
 
-## 5. 业务演示与自动测试
+## 5. 业务演示与结果核对
 
 从四阶样例重新开始。下表用箭头分隔多次输入，每一步按回车，**不要输入箭头**。
 
@@ -138,21 +139,12 @@ g++ -std=c++17 -Wall -Wextra -pedantic books/main.cpp -o books_demo.exe
 
 `tree.path` 是操作开始时从根到目标叶的节点编号，`tree.trace` 是本次操作的中文说明。编号不是书号；发生合并或根收缩后，原路径中的某个节点可能已不在结果树中。
 
-在项目根目录单独编译并执行测试（不要定义 `NDEBUG`，它会禁用断言）：
+想自动核对这组操作中的借还、拒绝注销，以及第 2 节的借位和根收缩，可以在已配置好 CMake 的项目根目录运行以下命令。[控制台检查](../ui/check_console.cmake)会把输入交给同一个主程序，按顺序核对关键输出。
 
 ```powershell
-g++ -std=c++17 -Wall -Wextra -pedantic books/test.cpp -o books_check.exe
-.\books_check.exe
+cmake --build build --target books
+ctest --test-dir build -R "^books_console$" --output-on-failure
 ```
-
-也可以在已配置的 CMake 工程中运行：
-
-```powershell
-cmake --build build --target books books_test
-ctest --test-dir build -R "^books_test$" --output-on-failure
-```
-
-测试用固定种子对 3～8 阶树分别执行 850 步混合操作，再全部删除。每一步把结果和独立维护的有序表比较，并检查节点容量、叶层深度、父指针、分隔键、叶链接续和树内记录总数。业务测试另检查缺货、错证、重复借还、闰日、库存溢出及失败后账目不变。
 
 ## 6. 复杂度与答辩要点
 

@@ -40,7 +40,7 @@ Start-Process .\dict\index.html
 
 Linux / macOS 用 `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`，再执行同样的构建和测试命令。用 `./build/heap`、`./build/traffic`、`./build/books`、`./build/dict` 运行。二项堆演示页可在浏览器中离线打开。
 
-**没用过 CMake？** 单独编译交通题可以运行 `g++ -std=c++17 traffic/main.cpp -o traffic_demo.exe`，再执行 `.\traffic_demo.exe`。每个程序和每个测试都有自己的 `main`，请分开编译。
+**没用过 CMake？** 单独编译交通题可以运行 `g++ -std=c++17 traffic/main.cpp -o traffic_demo.exe`，再执行 `.\traffic_demo.exe`。四道题各有一个 `main`，请分开编译。
 
 ## 怎样从“会运行”走到“能自己写”
 
@@ -94,17 +94,12 @@ Linux / macOS 用 `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`，再执行�
 
 ## 像开发项目一样验证
 
-二项堆和红黑树的 C++ 主程序只运行固定样例。交通和图书程序使用公共的 [console.hpp](./ui/console.hpp) 处理中文输入输出。CMake 保留以下自动检查。
-
-| 测试入口 | 它在检查什么 |
-|---|---|
-| [图书测试](./books/test.cpp) | 3 至 8 阶共 5,100 步混合操作；对照有序表，检查叶链、分隔键、根收缩、借还与库存 |
-| [控制台检查](./ui/check_console.cmake) | 回放图书菜单，核对红黑树样例中的根节点、删除和词典合并结果 |
+二项堆和红黑树的 C++ 主程序只运行固定样例。交通和图书程序使用公共的 [console.hpp](./ui/console.hpp) 处理中文输入输出。CMake 通过[控制台检查](./ui/check_console.cmake)回放图书借还、拒绝注销、借位和根收缩，并核对红黑树样例的根节点、删除和词典合并结果。
 
 **改完一题只跑相关测试：**
 
 ~~~powershell
-cmake --build build --target books books_test
+cmake --build build --target books
 ctest --test-dir build -R books --output-on-failure
 ~~~
 
@@ -132,4 +127,4 @@ gdb .\build-debug\books.exe
 - **缺少编译器或生成器**：在 PowerShell 运行 `Get-Command g++, cmake, mingw32-make`。如果换编译器或生成器，请换一个构建目录，不要混用旧缓存。
 - **看不到中文**：用支持中文字体的 Windows Terminal 或 VS Code 集成终端，源文件和导入文件保持 UTF-8。直接键盘输入即可；旧版 PowerShell 管道可能把中文转为问号。
 - **找不到交通文件**：菜单 `8` 默认在启动目录导出 `timetable.txt`，菜单 `7` 可从同一位置读回。内置样例不依赖文件。
-- **手工编译测试时似乎什么都没测**：不要加 `-DNDEBUG`。部分原始测试使用 `assert`，禁用它会连同里面的操作一起跳过。统一构建会为测试目标显式保留断言。
+- **单独运行图书程序**　从项目根目录执行 `g++ -std=c++17 books/main.cpp -o books_demo.exe`，再执行 `.\books_demo.exe`。两个头文件会随主程序一起编译。
