@@ -8,8 +8,8 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f5f8f9;color:#19313e;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
-main{width:min(1010px,94%);margin:clamp(16px,6vh,60px) auto}
-header,h1,form,nav,footer,#controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+main{width:min(1150px,94%);margin:clamp(16px,6vh,60px) auto}
+header,h1,form,nav,footer,#controls,.mergeBar,.pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 header,footer{justify-content:space-between}
 h1{font-size:26px;margin:0}
 article{background:white;border:1px solid #d7e2e6;border-radius:16px;margin-top:18px;overflow:hidden}
@@ -25,8 +25,18 @@ nav{background:#edf3f4;padding:3px;gap:2px;border-radius:10px}
 nav button{border:0;background:transparent;padding:5px 12px}
 [aria-pressed=true]{background:white;color:#086a5e;font-weight:650;box-shadow:0 1px 4px #1232}
 input{flex:1;width:125px;min-width:98px}
-#board{display:grid;align-items:center;overflow:auto;min-height:370px;padding:16px 0;background:radial-gradient(#e7edf0 1px,transparent 1px) 0 0/19px 19px;text-align:center;color:#607783}
-#board svg{display:block;margin:auto;max-width:100%}
+#board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 20px 18px}
+.panel{min-width:0;border:1px solid #d7e2e6;border-radius:12px;overflow:hidden}
+.panel:has([aria-pressed=true]){border-color:#138779;box-shadow:0 0 0 1px #138779}
+.pick{width:100%;border:0;border-radius:0;background:#f5f8f9;text-align:left}
+.pick[aria-pressed=true]{background:#e1f4ef;box-shadow:none}
+.pick strong{font-size:16px}
+.pick span{font-size:13px;font-weight:400;color:#51717a}
+.pick b{margin-left:auto;font-weight:600}
+.canvas{display:grid;align-items:center;overflow:auto;min-height:330px;padding:16px 0;background:radial-gradient(#e7edf0 1px,transparent 1px) 0 0/19px 19px;text-align:center;color:#607783}
+.canvas svg{display:block;margin:auto;max-width:100%}
+.mergeBar{padding:12px 20px;font-size:14px;color:#516974}
+.mergeBar button{margin-left:auto;font-weight:600;border-color:#87bdb4;color:#086a5e}
 text{fill:white;font-weight:600;text-anchor:middle}
 line{stroke:#9bb0bc;stroke-width:2}
 footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:78px}
@@ -38,7 +48,10 @@ footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:78px}
   nav{flex-basis:100%;width:100%}
   nav button{flex:1}
   button{padding-inline:10px}
-  #board{min-height:305px}
+  #board{grid-template-columns:minmax(0,1fr);padding:0 12px 12px}
+  .canvas{min-height:130px;padding:8px 0}
+  .mergeBar{padding:10px 12px;gap:6px}
+  .mergeBar span{flex:1;min-width:140px;font-size:13px}
 }
 @media(max-width:500px){
   input{flex-basis:46%}
@@ -56,7 +69,7 @@ footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:78px}
       <circle cx="18" cy="7" r="7" fill="#213442"/>
       <circle cx="6" cy="26" r="6" fill="#c63847"/><circle cx="30" cy="26" r="6" fill="#c63847"/>
     </svg>红黑树</h1>
-    <button id="reset" class="quiet">↺　恢复样例</button>
+    <button id="reset" class="quiet">↺ 恢复样例 A</button>
   </header>
   <article>
     <form id="tools" autocomplete="off">
@@ -69,17 +82,31 @@ footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:78px}
       <button value="insert" class="primary">插入</button>
       <button value="search">查找</button>
       <button value="erase">删除</button>
-      <button value="merge">合并样例</button>
       <button value="clear" class="quiet">清空</button>
     </form>
+    <div class="mergeBar">
+      <span id="rule"></span>
+      <button form="tools" id="merge" value="merge">合并 B → A</button>
+    </div>
     <div id="board">
-      <!-- 初始树直接显示在画布里。操作时只更新连线和节点。 -->
-      <svg id="tree" width="164" viewBox="0 0 164 170" role="img" aria-label="红黑树结构">
-        <line x1="115" y1="38" x2="37" y2="132"/>
-        <circle cx="37" cy="132" r="25" fill="#c63847"/><text x="37" y="137">10</text>
-        <circle cx="115" cy="38" r="25" fill="#213442"/><text x="115" y="43">30</text>
-      </svg>
-      <span id="empty" hidden>空树</span>
+      <section class="panel">
+        <button class="pick" id="pickA" type="button" form="tools">
+          <strong id="nameA">数字树 A</strong><span id="countA"></span><b id="editA"></b>
+        </button>
+        <div class="canvas">
+          <svg id="treeA" role="img" aria-label="A 的红黑树结构"></svg>
+          <span id="emptyA">空树</span>
+        </div>
+      </section>
+      <section class="panel">
+        <button class="pick" id="pickB" type="button" form="tools">
+          <strong id="nameB">数字树 B</strong><span id="countB"></span><b id="editB"></b>
+        </button>
+        <div class="canvas">
+          <svg id="treeB" role="img" aria-label="B 的红黑树结构"></svg>
+          <span id="emptyB">空树</span>
+        </div>
+      </section>
     </div>
     <footer>
       <div id="note" role="status"><b id="step"></b><span id="message">若操作无响应，请检查浏览器是否允许 JavaScript。</span></div>
@@ -94,17 +121,23 @@ footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:78px}
 <script>
 const $ = id => document.getElementById(id)
 const form = $('tools'), input = $('key'), meaning = $('meaning')
-const trees = [null, null]  // 数字树和词典分别保存，切换时不丢数据。
+// 两种模式各自保存 A、B 的根和当前编辑对象。样例仅在初始化、恢复时使用。
+const trees = [{A:null, B:null, active:'A'}, {A:null, B:null, active:'A'}]
+const samples = [
+  {A:[[30],[10]], B:[[15],[5],[25]]},
+  {A:[['tree','树木'],['node','节点'],['word','单词']], B:[['leaf','叶子'],['tree','树']]}
+]
 let mode = 0, root = null, steps = [], cursor = 0
+const active = () => trees[mode].active
+const other = () => active() === 'A' ? 'B' : 'A'
 const red = p => p && p.red
 const color = p => p.red ? '#c63847' : '#213442'
 
 // 中序遍历决定横坐标，深度决定纵坐标。只有一个孩子时也能看出它在左还是右。
-function draw(tree, hot) {
-  const svg = $('tree')
+function draw(side, tree, hot) {
+  const svg = $('tree' + side)
   svg.style.display = tree ? 'block' : 'none'
-  $('empty').hidden = !!tree
-  if (!tree) { svg.textContent = ''; return }
+  $('empty' + side).hidden = !!tree
   const nodes = []
   let width = 12, height = 0
   function place(p, depth, parent) {
@@ -119,6 +152,8 @@ function draw(tree, hot) {
     place(p.right, depth + 1, p)
   }
   place(tree, 0, null)
+  $('count' + side).textContent = nodes.length + (mode ? ' 个词条' : ' 个节点')
+  if (!tree) { svg.textContent = ''; return }
   let edges = '', labels = ''
   for (const {p, parent} of nodes) {
     if (parent) edges += `<line x1="${p.x}" y1="${p.y}" x2="${parent.x}" y2="${parent.y}"/>`
@@ -132,6 +167,12 @@ function draw(tree, hot) {
   svg.setAttribute('viewBox', `0 0 ${width-4} ${height}`)
   svg.style.minWidth = Math.round(width * .8) + 'px'
   svg.innerHTML = edges + labels
+  // 大树可横向滚动，当前操作的节点尽量留在视口内。
+  const focus = nodes.find(({p}) => hot.includes(p.key))
+  if (focus) {
+    const box = svg.parentElement
+    box.scrollLeft = focus.p.x * svg.clientWidth / (width - 4) - box.clientWidth / 2
+  }
 }
 
 // 只复制画图需要的键、颜色和左右子树，不沿父指针往回走。
@@ -145,13 +186,16 @@ function record(text, ...hot) {
 function show(i = 0) {
   cursor = i
   const last = steps.length - 1, busy = i < last
-  draw(steps[i].tree, steps[i].hot)
-  $('message').textContent = steps[i].text
+  const step = steps[i]
+  draw(active(), step.tree, step.hot)
+  draw(other(), snapshot(trees[mode][other()]), step.sourceKey === undefined ? [] : [step.sourceKey])
+  $('message').textContent = step.text
   $('step').textContent = last ? `${i+1} / ${last+1}` : ''
   $('controls').hidden = !last
   $('prev').disabled = i === 0
   $('next').disabled = $('end').disabled = !busy
   for (const item of form.elements) item.disabled = busy
+  $('reset').disabled = busy
 }
 
 // 旋转时，先把中间子树交给原根，再让孩子升上来。
@@ -183,6 +227,7 @@ function insert(key, meaning = '', explain = true) {
     parent = p
     p = key < p.key ? p.left : p.right
   }
+  const before = steps.length
   let node = {key, meaning, parent, red:true, left:null, right:null}
   if (!parent) root = node
   else if (key < parent.key) parent.left = node
@@ -211,7 +256,7 @@ function insert(key, meaning = '', explain = true) {
     break
   }
   root.red = false
-  if (explain && !steps.length) record(parent ? `${key} 插在黑色父节点下，无需调整。` : `${key} 成为黑色的根。`, key)
+  if (explain && steps.length === before) record(parent ? `${key} 插在黑色父节点下，无需调整。` : `${key} 成为黑色的根。`, key)
 }
 
 // 查找显示比较路径，删除只标出目标和需要修复的位置。
@@ -279,28 +324,71 @@ function erase(key) {
   record(paint ? `将 ${gap.key} 染黑，补回少掉的黑节点。` : `已删除 ${key}，缺口到达根，修复结束。`)
 }
 
-function selectMode(which, reset = false) {
-  trees[mode] = root
+function loadSample(which, side) {
+  root = null
+  for (const [key, value] of samples[which][side]) insert(key, value, false)
+  trees[which][side] = root
+}
+
+// 与 C++ 的 insertAll 一致，只读来源树，依次把键和释义插入目标树。
+function inOrder(p, entries) {
+  if (!p) return
+  inOrder(p.left, entries)
+  entries.push([p.key, p.meaning])
+  inOrder(p.right, entries)
+}
+
+function insertMany(entries, source = '') {
+  const label = source ? source + ' → ' + active() : '批量插入 ' + active()
+  if (!entries.length) {
+    record('来源 ' + source + ' 为空，' + active() + ' 保持不变。')
+    return
+  }
+  // 大批量操作只保存前后两帧，避免为每个键复制整棵树。
+  const explain = entries.length <= 100
+  record(label + '，' + (source ? '按中序遍历合入' : '按输入顺序插入') + entries.length +
+    ' 个键。' + (explain ? '' : '本次仅展示操作前后。'))
+  entries.forEach(([key, value], i) => {
+    const start = steps.length
+    insert(key, value, explain)
+    if (!explain) return
+    const item = mode ? `${key} → ${value}` : key
+    for (let j = start; j < steps.length; j++) {
+      steps[j].text = `${label} · ${i+1}/${entries.length} · ${item}　${steps[j].text}`
+      if (source) steps[j].sourceKey = key
+    }
+  })
+  record(label + ' 完成。' + (source ? '来源 ' + source + ' 保持不变。' : ''))
+}
+
+function selectMode(which, side = trees[which].active, reset = false) {
   mode = which
-  root = trees[mode]
+  trees[mode].active = side
+  if (reset) loadSample(mode, side)
+  root = trees[mode][side]
   $('numbers').setAttribute('aria-pressed', !mode)
   $('words').setAttribute('aria-pressed', !!mode)
+  for (const id of ['A','B']) {
+    $('name' + id).textContent = (mode ? '词典 ' : '数字树 ') + id
+    $('pick' + id).setAttribute('aria-pressed', id === side)
+    $('edit' + id).textContent = id === side ? '编辑中' : '编辑 ' + id
+  }
+  $('reset').textContent = '↺ 恢复样例 ' + side
+  form.querySelector('[value=clear]').textContent = '清空 ' + side
+  $('merge').textContent = '合并 ' + other() + ' → ' + side
+  $('rule').textContent = '合入当前' + (mode ? '词典，重名采用来源释义' : '树，相同整数只保留一个') + '，来源不变。'
   meaning.hidden = !mode
-  input.placeholder = mode ? '英文单词或短语' : '整数'
+  input.placeholder = mode ? '英文单词或短语' : '整数，可用空格或逗号分隔'
   input.setAttribute('aria-label', input.placeholder)
-  input.value = mode ? 'tree' : ''
+  input.value = reset && side === 'A' ? (mode ? 'tree' : '20') : ''
   meaning.value = ''
   steps = []
-  if (reset) {
-    root = null
-    const sample = mode ? [['tree','树木'],['node','节点'],['word','单词']] : [[30],[10]]
-    for (const [key, value] of sample) insert(key, value, false)
-    input.value = mode ? 'tree' : '20'
-  }
-  record(mode ? '输入英文查词。插入同一个词可以更新释义。' :
-    reset ? '点击「插入」加入 20，观察先左旋、再右旋的过程。' : '输入一个整数，选择操作。')
+  record(reset && !mode && side === 'A' ? '点击「插入」加入 20，观察双旋。点击「编辑 B」可修改另一棵树。' :
+    '正在编辑 ' + side + '。' + (mode ? '输入英文查词，插入同名词可更新释义。' : '可一次插入多个整数，查找和删除每次输入一个整数。'))
   show()
 }
+
+const validInteger = text => /^[+-]?\d+$/.test(text) && Number.isSafeInteger(Number(text))
 
 form.onsubmit = event => {
   event.preventDefault()
@@ -310,20 +398,24 @@ form.onsubmit = event => {
   steps = []
   if (action === 'clear') {
     root = null
-    record('已清空，可以从第一个节点开始插入。')
+    input.value = meaning.value = ''
+    record('已清空 ' + active() + '。' + (mode ? '输入英文和中文释义添加词条。' : '可用空格或逗号分隔，一次插入多个整数。'))
   } else if (action === 'merge') {
-    const sample = mode ? [['leaf','叶子'],['tree','树']] : [[5],[15],[25]]
-    record(mode ? '把 leaf（叶子）和 tree（树）合入词典，重名时用新释义。' : '按中序顺序把 5、15、25 合入当前树。')
-    for (const [k,v] of sample) {
-      insert(k, v, false)
-      record(mode ? `已合入 ${k} → ${v}。` : `已合入 ${k}，相同的键只保留一个。`, k)
-    }
-  } else if (mode ? !/^[a-z]+(?:[ '-][a-z]+)*$/.test(text) : !/^[+-]?\d+$/.test(text) || !Number.isSafeInteger(key)) {
+    const entries = []
+    inOrder(trees[mode][other()], entries)
+    insertMany(entries, other())
+  } else if (!mode && action === 'insert' && /[\s,，]/.test(text)) {
+    const parts = text.split(/[\s,，]+/)
+    if (parts.every(validInteger)) {
+      insertMany(parts.map(part => [Number(part)]))
+    } else record('请用空格或逗号分隔有效整数，本次未插入。')
+  } else if (mode ? !/^[a-z]+(?:[ '-][a-z]+)*$/.test(text) : !validInteger(text)) {
     record(mode ? '请输入英文单词或短语。' : '请输入一个有效整数。')
   } else if (action === 'search') find(key, true)
   else if (action === 'erase') erase(key)
   else if (mode && !meaning.value.trim()) record('插入单词时请填写中文释义。')
   else insert(key, meaning.value.trim())
+  trees[mode][active()] = root
   show()
 }
 
@@ -332,9 +424,13 @@ $('next').onclick = () => show(cursor + 1)
 $('end').onclick = () => show(steps.length - 1)
 $('numbers').onclick = () => selectMode(0)
 $('words').onclick = () => selectMode(1)
-$('reset').onclick = () => selectMode(mode, true)
-selectMode(1, true)
-selectMode(0, true)
+$('pickA').onclick = () => selectMode(mode, 'A')
+$('pickB').onclick = () => selectMode(mode, 'B')
+$('reset').onclick = () => selectMode(mode, active(), true)
+loadSample(1, 'A')
+loadSample(1, 'B')
+loadSample(0, 'B')
+selectMode(0, 'A', true)
 </script>
 </body>
 </html>

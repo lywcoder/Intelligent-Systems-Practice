@@ -17,10 +17,13 @@ elseif(LAB STREQUAL "books")
     set(input "\n\n3\n030\nA01\n2028-02-29\n5\n030\n4\n030\nA01\n5\n100\n5\n010\n0\n")
     set(expected "现存：0  总库存：1" "不能清除库存" "现存：1  总库存：1" "向左借一棵子树" "提升它成为新根" "<050 | 070>")
 elseif(LAB STREQUAL "dict")
-    # A、B 合并后各自独立。数字树继续验证双旋、变色和删除。
-    set(input "1\ntree\n树木\n5\n1\nTree\n树\n1\nleaf\n叶子\n5\n6\n2\nTREE\n2\nleaf\n3\ntree\n5\n2\ntree\n8\n1\n30\n1\n10\n1\n20\n1\n5\n3\n30\n2\n30\n0\n")
+    # 词典重名覆盖。数字树验证双旋、删除、空来源、双向合并去重及来源独立。
+    set(input "1\ntree\n树木\n5\n1\nTree\n树\n1\nleaf\n叶子\n5\n6\n2\nTREE\n2\nleaf\n3\ntree\n5\n2\ntree\n8\n1\n30\n1\n10\n1\n20\n1\n5\n3\n30\n2\n30\n6\n5\n1\n-8\n1\n10\n5\n6\n4\n3\n-8\n5\n2\n-8\n6\n4\n8\n0\n")
     set(expected "合并完成" "查询结果：树" "查询结果：叶子" "已删除词条" "查询结果：树"
-                 "┌───┘" "│ 20 B  │" "┌─────┴─────┐" "│ 10 R  │   │ 30 R  │" "│ 10 B  │" "未找到该键")
+                 "┌───┘" "│ 20 B  │" "┌─────┴─────┐" "│ 10 R  │   │ 30 R  │" "│ 10 B  │" "未找到该键"
+                 "来源数字树为空" "数字红黑树 B" "合并完成，来源数字树保持不变"
+                 "中序遍历：\n-8\n5\n10\n20\n" "已删除该键" "数字红黑树 B" "找到该键"
+                 "合并完成，来源数字树保持不变" "中序遍历：\n-8\n5\n10\n20\n" "词典 B")
 else()
     message(FATAL_ERROR "Unknown lab: ${LAB}")
 endif()

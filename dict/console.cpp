@@ -107,11 +107,15 @@ void editDictionary(Dictionary& current, const Dictionary& other, const string& 
     }
 }
 
-// 在独立的数字树上练习旋转和变色。它不会改变两本词典中的任何词条。
-void editNumbers(RedBlackTree<int>& tree, const string& choice) {
+// 两棵数字树也可以双向合并，和词典分别保存。
+void editNumbers(RedBlackTree<int>& tree, const RedBlackTree<int>& other, const string& choice) {
     if (choice == "4") {
         cout << "中序遍历：\n";
         printInOrder(tree.root);
+    } else if (choice == "6") {
+        if (!other.root) throw std::invalid_argument("来源数字树为空");
+        tree.merge(other);
+        cout << "合并完成，来源数字树保持不变。\n";
     } else if (choice == "7") {
         tree.clear();
     } else if (choice == "1" || choice == "2" || choice == "3") {
@@ -132,26 +136,30 @@ void editNumbers(RedBlackTree<int>& tree, const string& choice) {
 
 }  // namespace
 
-// 入口。按 5 切换当前词典，按 8 在词典与数字树之间切换，三棵树各自保留。
+// 入口。按 5 切换 A、B，按 8 切换模式。每种模式记住上次选中的树。
 int main() {
     setupConsole();
     Dictionary dictionaries[2];  // A、B 两本词典都从空树开始
-    RedBlackTree<int> numbers;    // 用于观察纯数字的红黑树
-    int active = 0;               // 0 操作 A，1 操作 B
+    RedBlackTree<int> numbers[2];
+    int dictionaryIndex = 0, numberIndex = 0;
     bool numberMode = false;      // 默认先进入英汉词典
     cout << "第 26 题 | 红黑树与英汉词典   根在上，左小右大，省略空叶。\n";
 
     while (true) {
         // 先展示当前结构，再询问下一步操作。
+        int& active = numberMode ? numberIndex : dictionaryIndex;
+        const char name = active == 0 ? 'A' : 'B';
+        const char* direction = active == 0 ? "B -> A" : "A -> B";
         if (numberMode) {
-            cout << "\n[数字红黑树]\n";
-            printTree(numbers.root);
-            cout << "1 插入  2 查找  3 删除  4 中序遍历  7 清空  8 返回词典  0 退出\n";
+            cout << "\n[数字红黑树 " << name << "]\n";
+            printTree(numbers[active].root);
+            cout << "1 插入  2 查找  3 删除  4 中序遍历  5 切换数字树\n"
+                 << "6 合并 " << direction << "（相同键只保留一个）  7 清空当前树  8 返回词典  0 退出\n";
         } else {
-            cout << "\n[词典 " << (active == 0 ? 'A' : 'B') << "]\n";
+            cout << "\n[词典 " << name << "]\n";
             printTree(dictionaries[active].root());
             cout << "1 添加或更新  2 查词  3 删除  4 按字母列出  5 切换词典\n"
-                 << "6 合并 " << (active == 0 ? "B -> A" : "A -> B")
+                 << "6 合并 " << direction
                  << "（重名覆盖）  7 清空当前词典  8 数字树  0 退出\n";
         }
 
@@ -159,8 +167,8 @@ int main() {
             const string choice = readText("选择：");
             if (choice == "0") break;
             if (choice == "8") numberMode = !numberMode;
-            else if (numberMode) editNumbers(numbers, choice);
             else if (choice == "5") active = 1 - active;
+            else if (numberMode) editNumbers(numbers[active], numbers[1 - active], choice);
             else editDictionary(dictionaries[active], dictionaries[1 - active], choice);
         } catch (const prompt::EndOfInput&) {
             break;  // 读到输入末尾正常退出
