@@ -70,7 +70,7 @@ public:
             while (next->left != nullptr) next = next->left;
             target->key = next->key;
             target->meaning = next->meaning;  // 词和释义一起复制，颜色留在原位置。
-            target = next;                    // 后继一定没有左孩子。
+            target = next;                    // 后继一定没有左孩子。接下来需要从树上摘掉它，是next这个节点。
         }
 
         // 现在至多有一个孩子。若两个孩子都没有，child 就是空叶。
@@ -133,13 +133,18 @@ private:
         x->parent = y;
     }
 
-    // 右旋 x，把上图从右往左看。此时 x 是旋转前的根，y 是它的左孩子。
+    // 右旋 x，左孩子 y 上升。中间的子树 B 比 y 大、比 x 小，正好放到 x 的左边。
+    //         x                y
+    //        / \              / ╲
+    //       y   C    →       A   x
+    //      / \                  / ╲
+    //     A   B                B   C
     void rotateRight(Node* x) {
-        Node* y = x->left;
-        x->left = y->right;                 // 中间子树改挂到 x 的左边。
-        if (x->left) x->left->parent = x;
-        replace(x, y);                      // y 上升。
-        y->right = x;                       // x 降到右边。
+        Node* y = x->left;                  // 记住要升上来的节点。
+        x->left = y->right;                 // 先把 B 交给 x。
+        if (x->left) x->left->parent = x;   // B 存在时，让它认 x 为父亲。
+        replace(x, y);                      // y 接替 x 在上一层的位置。
+        y->right = x;                       // x 成为 y 的右孩子。
         x->parent = y;
     }
 
@@ -179,55 +184,81 @@ private:
         root->red = false;                  // 第一次插入或变色传到根时，都要保证根为黑。
     }
 
-    // 删除修复。gap 是接替被删节点的孩子，可能为空。parent 是它的父亲。
-    // 从 parent 往 gap 这边走少了一个黑节点。下面以 gap 在左边为例，右边同理。
+    // 删除修复：摘掉黑节点后，gap 处欠 1 个黑（记作“双黑”）。以缺口在左为例，右对称。
     void fixDelete(Node* gap, Node* parent) {
         while (gap != root && !isRed(gap)) {
-            bool left = gap == parent->left;  // 缺口在左边吗？
-            Node* brother = left ? parent->right : parent->left;
-            // 删除前两侧黑高相等。既然这边少了一个黑节点，对面一定有实际的兄弟。
+            bool left = gap == parent->left;                 // 缺口在左？(兄弟非空，gap为空也准确)
+            Node* brother = left ? parent->right : parent->left;  // 对面必有实体兄弟。
 
-            // ① 红兄弟。让它变黑并上升，换一个黑兄弟，再判断下面的情况。
+            // ① 红兄弟 → 换色左旋，换出黑兄弟 20(黑)，再交给 ②③④
+            //       10(黑)                         30(黑)
+            //      /     \      30黑,10红,左旋10   /     ╲
+            //    gap     30(红)  --------------> 10(红)  40(黑)
+            //   (双黑)   /    \                 /    ╲
+            //         20(黑)  40(黑)          gap    20(黑)←新兄
+            //                                (双黑)
             if (isRed(brother)) {
-                brother->red = false;
-                parent->red = true;
-                if (left) rotateLeft(parent);
-                else rotateRight(parent);
-                brother = left ? parent->right : parent->left;  // 旋转后兄弟变了。
+                brother->red = false;                        // 兄染黑上升。
+                parent->red = true;                          // 父染红下降。
+                if (left) rotateLeft(parent);                // 缺口在左：左旋父。
+                else rotateRight(parent);                    // 缺口在右：右旋父。
+                brother = left ? parent->right : parent->left;  // 刷新为新黑兄弟。
             }
 
-            // 兄弟的两个孩子叫侄子。缺口在左时，兄弟的左孩子更近，右孩子更远。
-            Node* nearChild = left ? brother->left : brother->right;
-            Node* farChild = left ? brother->right : brother->left;
+            Node* nearChild = left ? brother->left : brother->right;  // 近侄(空算黑)。
+            Node* farChild = left ? brother->right : brother->left;   // 远侄(空算黑)。
 
-            // ② 两个侄子都黑。兄弟变红，两侧就一样高了。但整棵子树还少一个黑。
+            // ② 双黑侄 → 兄变红，双黑上移到父（分父红/父黑两种走向）
+            //   ②a 父红：   10(红)              10(红+黑)           10(黑)
+            //               /    \    20变红    /     \   末尾染黑  /    ╲
+            //            gap    20(黑) ---->  gap    20(红) ----> gap   20(红) (结束)
+            //           (双黑)
+            //   ②b 父黑：   10(黑)              10(双黑) ← 新 gap，继续向上借黑
+            //               /    \    20变红    /     ╲
+            //            gap    20(黑) ---->  gap    20(红)
+            //           (双黑)
             if (!isRed(nearChild) && !isRed(farChild)) {
-                brother->red = true;
-                gap = parent;               // 把缺口移到父亲这一层。
-                parent = gap->parent;
-                continue;
+                brother->red = true;                         // 兄变红，两侧暂齐平。
+                gap = parent;                                // 双黑上移到父。
+                parent = gap->parent;                        // 更新父指针。
+                continue;                                    // 父红或到根则出循环，否则继续。
             }
 
-            // ③ 只有近侄红。先绕兄弟转一次，把红色移到远侧。
+            // ③ 仅近侄红 → 换色右旋兄，把红挪到远侧，转情况 ④
+            //       10(c)                          10(c)
+            //      /    \      20黑,30红,右旋30    /    ╲
+            //    gap    30(黑) --------------->  gap    20(黑)←新兄
+            //   (双黑)  /                                 ╲
+            //        20(红)                               30(红)←新远侄
             if (!isRed(farChild)) {
-                nearChild->red = false;
-                brother->red = true;
-                if (left) rotateRight(brother);
-                else rotateLeft(brother);
-                farChild = brother;         // 原兄弟降下来，成为新的红色远侄。
-                brother = nearChild;        // 原近侄升上去，成为新的黑兄弟。
+                nearChild->red = false;                      // 近侄染黑升位。
+                brother->red = true;                         // 原兄染红降为远侄。
+                if (left) rotateRight(brother);              // 缺口在左：右旋兄。
+                else rotateLeft(brother);                    // 缺口在右：左旋兄。
+                farChild = brother;                          // 更新远侄指针。
+                brother = nearChild;                         // 更新黑兄弟指针。
             }
 
-            // ④ 远侄红。兄弟继承父亲的颜色，父亲转到缺口这边补黑，远侄也补黑。
-            brother->red = parent->red;
-            parent->red = false;
-            farChild->red = false;
-            if (left) rotateLeft(parent);
-            else rotateRight(parent);
-            return;                          // 两侧黑高恢复，修复完成。
+            // ④ 远侄红 → 兄承父色c，父黑补缺，远侄黑补右，左旋父结束
+            //       10(c)                              20(c)
+            //      /    \       20=c, 10黑, 30黑       /    ╲
+            //    gap    20(黑)      左旋 10         10(黑)   30(黑)
+            //   (双黑)  /    \   --------------->  /    ╲
+            //         N(?)  30(红)               gap    N(?)
+            brother->red = parent->red;                      // 兄继承父色 c。
+            parent->red = false;                             // 父染黑，转到缺口侧补黑。
+            farChild->red = false;                           // 远侄染黑，补右侧黑高。
+            if (left) rotateLeft(parent);                    // 缺口在左：左旋父。
+            else rotateRight(parent);                        // 缺口在右：右旋父。
+            return;                                          // 恢复平衡，结束。
         }
-        // 红孩子接替黑节点时，直接染黑即可。若缺口到了根，所有路径一起少一个黑。
-        if (gap != nullptr) gap->red = false;
+
+        // 0. 退出循环：
+        //   0a 红+黑直接染黑：   20(黑)                20(黑)
+        //                       /    \     5 染黑     /    ╲
+        //                   5(红+黑) 30(黑) ---->  5(黑)  30(黑)
+        //   0b 双黑到根：  root(双黑) ──→ root(黑)  (全树所有路径同减 1 黑，重新相等)
+        if (gap != nullptr) gap->red = false;                // 红节点染黑补齐；非空根保黑。
     }
 
     // 中序遍历来源树。p 是当前读到的节点，插入的是数据，两棵树不会共用节点。
