@@ -12,7 +12,7 @@ Windows 下双击 [run.cmd](./run.cmd)。**左列 `1–4` 进入 C++ 终端，�
 |---|---|---|---|
 | [18 · 二项堆](./heap/README.md) | `1` [双堆森林](./heap/console.cpp) | `5` [二项堆推演](./heap/index.html) | 选插入，整行输入 `7 11 15 28 12 25 18 20 21 29 8`，观察 B0、B1、B3 并排显示 |
 | [19 · 全国交通咨询](./traffic/README.md) | `2` [查询与时刻表](./traffic/main.cpp) | `6` [交通网络](./traffic/index.html) · `9` [Dijkstra](./traffic/Dijkstra.html) | 题内选 `9` 看有向图。选 `1` 后再按五次回车，对照北京到上海的三条路线 |
-| [21 · 图书管理](./books/README.md) | `3` [借还与索引](./books/main.cpp) | `7` [B+ 树](./books/index.html) | 连续两次回车载入四阶样例，再依次输入 `5 → 100 → 5 → 010`，观察借位和根收缩 |
+| [21 · 图书管理](./books/README.md) | `3` [借还与索引](./books/main.cpp) | `7` [B 树与 B+ 树对比](./books/index.html) | 连续两次回车载入四阶样例，再依次输入 `5 → 100 → 5 → 010`，观察借位和根收缩 |
 | [26 · 英汉词典](./dict/README.md) | `4` [双词典与数字树](./dict/console.cpp) | `8` [红黑树与词典](./dict/index.html) | 题内输入 `1 → tree → 树 → 2 → TREE` 查词，选 `8` 切到数字树，分别插入 30、10、20 |
 
 二项堆与红黑树由 [tree_view.hpp](./ui/tree_view.hpp) 逐层绘制。根在上，孩子在下，同层节点横向排列。红黑树用 `R` 标红、`B` 标黑。终端太窄时会先概览，再分组展开子树。建议使用 UTF-8 等宽字体的 Windows Terminal 或 VS Code 集成终端。
@@ -30,7 +30,7 @@ g++ -std=c++17 heap/main.cpp -o heap_sample.exe
 g++ -std=c++17 dict/main.cpp -o dict_sample.exe
 ~~~
 
-也可直接双击 [二项堆](./heap/index.html)、[Dijkstra](./traffic/Dijkstra.html)、[交通网络](./traffic/index.html)、[B+ 树](./books/index.html) 或 [红黑树](./dict/index.html)。网页和终端数据各自独立，交通时刻表可通过 TXT 互通。
+也可直接双击 [二项堆](./heap/index.html)、[Dijkstra](./traffic/Dijkstra.html)、[交通网络](./traffic/index.html)、[B 树与 B+ 树对比](./books/index.html) 或 [红黑树](./dict/index.html)。网页和终端数据各自独立，交通时刻表可通过 TXT 互通。
 
 <a id="build"></a>
 ## 编译与测试
