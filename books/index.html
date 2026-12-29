@@ -10,14 +10,24 @@
 *{box-sizing:border-box}
 body{margin:0;background:#f4f8f9;color:#193442;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
 main{width:min(1240px,94%);margin:clamp(18px,5vh,58px) auto}
-header,h1,form,nav,footer,.row,.legend,.player{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,h1,form,.toolbar,footer,.row,.legend,.player{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 header,footer,.row{justify-content:space-between}
 h1{margin:0;font-size:27px;letter-spacing:-.5px}
 h1 small{font-size:15px;font-weight:500;letter-spacing:1px;border-left:1px solid #cbd9df;padding-left:14px;margin-left:4px}
 small,.legend,.quiet{color:#55707c}
 article{margin-top:17px;border:1px solid #d5e2e6;border-radius:17px;background:#fff;overflow:hidden;box-shadow:0 5px 22px #16344906}
-form,footer{padding:18px 22px}
-form{border-bottom:1px solid #e0eaed}
+.toolbar,footer{padding:18px 22px}
+.toolbar{border-bottom:1px solid #e0eaed;gap:18px}
+#settings{padding-right:18px;border-right:1px solid #dbe6e8;flex-wrap:nowrap}
+#order{width:115px;flex:none}
+#tools{flex:1;min-width:0}
+#order:invalid{border-color:#c46831}
+#apply{color:#08786d;border-color:#89bfb6}
+#orderInfo{color:#08786d}
+#tools label{min-width:240px}
+#tools input{min-width:0}
+#settings label{white-space:nowrap}
+#settings button{padding-inline:12px}
 button,input{font:inherit;font-size:14px;color:inherit;border:1px solid #cad9df;background:white;border-radius:8px;padding:7px 16px}
 button{cursor:pointer;white-space:nowrap}
 button:disabled,input:disabled{opacity:.46;cursor:default}
@@ -28,9 +38,6 @@ button:hover:enabled{border-color:#26897e;background:#ecf8f5}
 .quiet{background:transparent;border-color:transparent;padding-inline:6px}
 label{display:flex;align-items:center;flex:1;gap:12px;font-size:14px}
 input{width:110px;flex:1;min-width:64px;font-variant-numeric:tabular-nums}
-nav{margin-left:auto;padding-left:18px;border-left:1px solid #dbe6e8;gap:7px}
-nav button{background:#f4f8fa;border:1px solid #dfebee;color:#24495c;padding-inline:12px}
-nav small{margin-right:4px}
 .row{padding:16px 22px 0;color:#607884;font-size:13px}
 .legend{gap:18px}
 .legend span{display:flex;align-items:center;gap:6px}
@@ -64,10 +71,12 @@ footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:88px;gap:18px}
 #track .done{background:#128978}
 #track button:hover{background:#eda74a}
 [hidden],#track[hidden],#step:empty{display:none}
+@media(max-width:1050px){
+ #settings{border:0;padding:0}
+ #tools{flex-basis:100%}
+}
 @media(max-width:840px){
- form,footer{padding:14px;gap:8px}
- nav{width:100%;border:0;padding:0;margin-top:5px}
- nav button{flex:1}
+ .toolbar,footer{padding:14px;gap:8px}
  .row{padding:12px 14px 0;gap:5px}
  .legend{gap:10px}
  #panels{grid-auto-flow:row;padding:12px;gap:10px}
@@ -79,15 +88,16 @@ footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:88px;gap:18px}
 }
 @media(max-width:540px){
  main{margin:18px auto} h1{font-size:23px;gap:6px} h1 small{font-size:13px;padding-left:9px}
- button,.player button,nav button{padding-inline:8px}
+ button,.player button{padding-inline:8px}
  label{gap:5px} input{width:65px;padding-inline:7px}
  .player{width:100%;justify-content:space-between}
  h1 small{display:none}
  h1 svg{width:28px}
  .views button{padding:5px}
- nav{gap:4px}
- nav small{width:100%}
- nav button{padding-inline:5px}
+ #settings,#tools{width:100%;gap:6px}
+ #order{width:100%;flex:1}
+ #tools button{flex:1}
+ #tools label{min-width:0}
  .heading small{font-size:12px}
  .heading{gap:5px}
  .row{font-size:12px}
@@ -96,7 +106,7 @@ footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:88px;gap:18px}
  main{width:96%}
  .note{font-size:13px}
  .note strong{font-size:14px}
- label{flex-basis:100%}
+ #tools label{flex-basis:100%}
  #note{min-height:74px}
 }
 </style>
@@ -114,27 +124,24 @@ footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:88px;gap:18px}
       <button data-mode="b" aria-pressed="false">B 树</button>
       <button data-mode="plus" aria-pressed="false">B+ 树</button>
     </div>
-    <button id="reset" class="quiet">↺　恢复样例</button>
   </header>
   <article>
-    <form id="tools" autocomplete="off">
-      <label>书号<input id="key" inputmode="numeric" value="030" placeholder="000–999" required pattern="[0-9]{1,3}" title="请输入 1 至 3 位数字"></label>
-      <button class="primary" value="插入">插入</button>
-      <button value="删除">删除</button>
-      <button value="查找">查找</button>
-      <button type="button" id="clear" class="quiet">清空</button>
-      <nav aria-label="载入独立样例">
-        <small>演示样例</small>
-        <button type="button" data-demo="命中">查找 030</button>
-        <button type="button" data-demo="满叶">插入 098</button>
-        <button type="button" data-demo="分裂">分裂</button>
-        <button type="button" data-demo="借位">借位</button>
-        <button type="button" data-demo="合并">合并</button>
-      </nav>
-    </form>
+    <div class="toolbar">
+      <form id="settings" autocomplete="off">
+        <label>阶数 M<input type="number" id="order" min="3" max="2147483647" required step="1" value="4" inputmode="numeric" title="请输入不小于 3 的整数"></label>
+        <button id="apply">应用阶数</button>
+      </form>
+      <form id="tools" autocomplete="off">
+        <label>书号<input id="key" placeholder="非负整数，可用空格或逗号分隔" required></label>
+        <button class="primary" value="插入">插入</button>
+        <button value="删除">删除</button>
+        <button value="查找">查找</button>
+        <button type="button" id="clear" class="quiet">清空</button>
+      </form>
+    </div>
     <div class="row">
       <div class="legend"><span><i></i>内部节点</span><span><i class="leaf"></i>叶节点</span><span><i class="focus"></i>当前操作</span></div>
-      <span>四阶 · 两棵树同步操作</span>
+      <span id="orderInfo"></span>
     </div>
     <div id="panels">
       <section id="bPanel" aria-label="B 树">
@@ -166,11 +173,17 @@ footer{background:#eff9f6;border-top:1px solid #d8e8e5;min-height:88px;gap:18px}
 </main>
 <script>
 "use strict";
-// 一、四阶 B+ 树。内部节点最多有 4 个孩子，叶子最多有 3 个书号。
+// 一、M 阶 B+ 树。内部节点最多有 M 个孩子，叶子最多有 M−1 个书号。
 // 一个节点只用一组 items。叶子装数字，内部节点装孩子，分隔键从孩子计算。
 const $ = id => document.getElementById(id); // 通过页面编号取出控件。
 const keyBox = $("key");                     // 输入书号的文本框
-const fmt = n => String(n).padStart(3, "0"); // 显示时统一为三位，10 写成 010。
+const fmt = n => n == null ? "–" : String(n).padStart(3, "0");
+const orderBox = $("order");
+let order = Number(orderBox.value);
+// 与两个 C++ 头文件一致。B 树数键，B+ 树叶子数记录、内部节点数孩子。
+const bMin = () => Math.ceil(order/2) - 1;
+const capacity = p => p.leaf ? order-1 : order;
+const lowerBound = p => Math.ceil(capacity(p)/2);
 function node(leaf, items = []) {
     return {leaf, items, next:null};         // next 指向下一片叶子，最右叶没有后继。
 }
@@ -178,7 +191,7 @@ let root = node(true);    // 空树也有一片叶子。
 let frames = [], bFrames = [];          // 本次操作的各步图像和解释，回看时不重复修改树。
 let index = 0;            // 当前显示的步骤下标
 let timer = null;         // 自动播放的定时器，手动翻页时停止。
-let recording = false;    // 载入初始数据时只建树，不记录每次插入。
+let recording = false;    // 重建时只更新树结构，不生成回放帧。
 
 // 沿最左孩子找到子树 p 的最小书号。右孩子的最小值就是它左边的分隔键。
 function minimum(p) {
@@ -194,7 +207,8 @@ function keys(p) {
 // hot 是本步要标出的节点，focus 是本步关注的具体书号。
 function draw(startNode, hot, focus) {
     const isB = startNode === bRoot;
-    const cell = 48, gap = 34;     // 每个书号格的宽度、相邻两片叶子的间隔
+    const gap = 34;     // 每个书号格的宽度、相邻两片叶子的间隔
+    let focusX = null;
     let x = 24, levels = 0, count = 0; // 下一片叶子的左边界、树的层数、书号总数
     const boxes = new Map();       // 记录每个节点的中心和宽度，便于连接叶链。
     let links = "", blocks = "";   // 线条放在下层，节点放在上层。
@@ -202,6 +216,7 @@ function draw(startNode, hot, focus) {
     // depth 从 0 开始。递归返回 p 的坐标，供上一层画线。
     function place(p, depth) {
         const values = isB ? p.values : keys(p);                 // 当前节点的可见键
+        const cell = values.reduce((w,key) => Math.max(w,fmt(key).length*11+14), 48);
         const width = Math.max(1, values.length) * cell; // 空根也留一个格子的宽度。
         const y = 44 + depth * 98;             // 同层节点纵坐标相同。
         const kids = isB ? p.children : p.leaf ? [] : p.items;
@@ -233,7 +248,10 @@ function draw(startNode, hot, focus) {
         (values.length ? values : [null]).forEach((value,i) => {
             const center = (i+.5)*cell;        // 文字在格子里水平居中。
             if (i) blocks += `<path d="M${i*cell} 1v40" stroke="${ink}" opacity=".34"/>`;
-            if (marked && value === focus) blocks += `<rect x="${center-23}" y="4" width="46" height="34" rx="5" fill="#ffd580"/>`;
+            if (marked && focus != null && value === focus) {
+                if (focusX === null) focusX = left + center;
+                blocks += `<rect x="${i*cell+2}" y="4" width="${cell-4}" height="34" rx="5" fill="#ffd580"/>`;
+            }
             blocks += `<text x="${center}" y="27" fill="${ink}">${value===null?"–":fmt(value)}</text>`;
         });
         blocks += "</g>";
@@ -248,7 +266,7 @@ function draw(startNode, hot, focus) {
         const tip = target.cx - target.width/2 - 6; // 让箭头尖端与下一片叶子相隔 6 像素。
         links += `<path d="M${box.cx+box.width/2+6} ${box.y} H${tip} m-6 -5 6 5 -6 5" fill="none" stroke="#15917e" stroke-width="2" stroke-linejoin="round"/>`;
     }
-    const center = hot.length ? boxes.get(hot[0]).cx : null; // 窄屏优先显示正在操作的位置。
+    const center = focusX ?? (hot.length ? boxes.get(hot[0]).cx : null); // 窄屏优先显示正在操作的位置。
     return {svg:links+blocks, width:x-gap+24, height:88+(levels-1)*98, levels,count,center};
 }
 
@@ -295,20 +313,20 @@ function operate(op, id) {
     }
     if (op === "插入") {
         list.splice(pos,0,id);      // 在 pos 处插入，原位置及后面的书号向右移动。
-        record("插入 " + fmt(id), list.length > 3 ? "叶子已有 4 条记录，超过上限 3，需要分裂。" :
-            "按书号顺序插入。叶子不超过 3 条记录，无需分裂。", [leaf], id, true);
+        record("插入 " + fmt(id), list.length >= order ? `叶子已有 ${list.length} 条记录，超过上限 ${order-1}，需要分裂。` :
+            `按书号顺序插入。当前叶子有 ${list.length} 条记录，上限为 ${order-1}，无需分裂。`, [leaf], id, true);
         split(leaf,path);
     } else {
         list.splice(pos,1);         // 从 pos 开始只删除一条记录。
-        record("删除 " + fmt(id), leaf !== root && list.length < 2 ? "非根叶子只剩 1 条记录，少于下限 2，先看相邻兄弟能否借出。" :
+        record("删除 " + fmt(id), leaf !== root && list.length < lowerBound(leaf) ? `非根叶子剩 ${list.length} 条记录，少于下限 ${lowerBound(leaf)}，先看相邻兄弟能否借出。` :
             !list.length ? "最后一条记录已删除，保留空根。" : "剩余记录满足数量要求。若最小书号改变，上层分隔键随之更新。", [leaf], null, true);
-        repair(leaf,path);
+        repair(leaf,path,id);
     }
 }
 
-// node 的左半边留在原位。叶子满溢时按 2+2 分，内部节点按 3+2 个孩子分。
+// 左半边留在原位。溢出时左侧保留数量向上取整，右侧接收剩余项。
 function split(left, path) {
-    while (left.items.length > (left.leaf ? 3 : 4)) {
+    while (left.items.length > capacity(left)) {
         const mid = Math.ceil(left.items.length/2);           // 左半边保留的项数
         const right = node(left.leaf, left.items.splice(mid)); // 右半边接收其余项
         if (left.leaf) {
@@ -321,29 +339,29 @@ function split(left, path) {
         parent.items.splice(parent.items.indexOf(left)+1,0,right);
         const key = minimum(right); // 新分隔键，完整记录仍然留在叶子中。
         record(left.leaf ? "叶节点分裂" : "内部节点分裂",
-            (left.leaf ? "两片叶子各留 2 条记录，接好叶链。" : "5 个孩子分成左 3、右 2 两组。") +
+            (left.leaf ? `左叶留 ${mid} 条记录，右叶留 ${right.items.length} 条，接好叶链。` : `孩子分为左 ${mid}、右 ${right.items.length} 两组。`) +
             `用右侧最小书号 ${fmt(key)} 作分隔键。`, [left,right,parent], key);
         if (newRoot) record("建立新根", "原根分成两个孩子，树高增加一层。", [parent], key);
-        else if (parent.items.length > 4) record("父节点上溢", "父节点有 5 个孩子，超过四阶树的上限 4，继续向上分裂。", [parent]);
+        else if (parent.items.length > order) record("父节点上溢", `父节点有 ${parent.items.length} 个孩子，上限为 ${order}，继续向上分裂。`, [parent]);
         left = parent;             // 接着检查上一层。
     }
 }
 
-// 四、修复下溢。四阶树的非根叶至少有 2 条记录，非根内部节点至少有 2 个孩子。
-function repair(p, path) {
-    while (p !== root && p.items.length < 2) {
+// 四、修复下溢。判断兄弟能否借出时，使用当前节点类型对应的下限。
+function repair(p, path, removedId) {
+    while (p !== root && p.items.length < lowerBound(p)) {
         const parent = path.pop();             // 只和同父的相邻兄弟调整。
         const group = parent.items;           // 父节点的孩子数组
         const i = group.indexOf(p);           // 缺项节点在兄弟中的下标
         const left = group[i-1], right = group[i+1]; // 两侧邻居，边界处可能没有。
         // donor 是有余量的兄弟。优先向左借，左边不能借时再向右看。
-        const donor = left && left.items.length>2 ? left :
-                      right && right.items.length>2 ? right : null;
+        const donor = left && left.items.length > lowerBound(p) ? left :
+                      right && right.items.length > lowerBound(p) ? right : null;
         if (donor) {
             const fromLeft = donor === left;   // 左借取末项，右借取首项。
             // item 是借出的记录或孩子。key 取其最小书号，what 用来说明搬了什么。
             const slot = fromLeft ? i-1 : i;
-            const oldSeparator = keys(parent)[slot];
+            const oldSeparator = keys(parent)[slot] ?? removedId; // 三阶树的下溢叶可能暂时为空。
             const item = fromLeft ? donor.items.at(-1) : donor.items[0];
             const key = p.leaf ? item : minimum(item);
             const what = p.leaf ? "书号 " + fmt(key) : `以 ${fmt(key)} 开头的整棵子树`;
@@ -370,7 +388,7 @@ function repair(p, path) {
     }
 }
 
-// 普通四阶 B 树，和 b_tree.hpp 一样，每个键只在一个节点里出现。
+// 普通 M 阶 B 树，和 b_tree.hpp 一样，每个键只在一个节点里出现。
 function bNode(values = [], children = []) {
     return {values, children, get leaf() { return !this.children.length; }};
 }
@@ -402,8 +420,8 @@ function operateB(op, id) {
     }
     if (op === "插入") {
         p.values.splice(i, 0, id);
-        recordB("插入 " + fmt(id), p.values.length > 3 ?
-            "节点有 4 个键，超过上限 3。取第 3 个键上移。" : "按序插入，节点不超过 3 个键，无需分裂。", [p], id, true);
+        recordB("插入 " + fmt(id), p.values.length >= order ?
+            `节点有 ${order} 个键，超过上限 ${order-1}。取第 ${Math.floor(order/2)+1} 个键上移。` : `按序插入，当前节点有 ${p.values.length} 个键，上限为 ${order-1}，无需分裂。`, [p], id, true);
         splitB(p, path);
         return;
     }
@@ -422,14 +440,14 @@ function operateB(op, id) {
         target.values[i] = p.values.pop();
     } else p.values.splice(i, 1);
     const reason = p === bRoot && !p.values.length ? "最后一个书号已删除，保留空根。" :
-        !p.values.length ? "非根节点至少要有 1 个键，需要修复。" : "剩余键数满足下限。";
+        p !== bRoot && p.values.length < bMin() ? `只剩 ${p.values.length} 个键，非根节点至少要有 ${bMin()} 个，需要修复。` : "剩余键数满足下限。";
     recordB("删除 " + fmt(id), (p === target ? "" : `用 ${fmt(target.values[i])} 顶替原键，前驱从叶子移走。`) + reason,
         p === target ? [p] : [p, target], target === p ? null : target.values[i], true);
     repairB(p, path);
 }
 
 function splitB(left, path) {
-    while (left.values.length > 3) {
+    while (left.values.length >= order) {
         const mid = Math.floor(left.values.length / 2);
         const right = bNode(left.values.splice(mid+1), left.children.splice(mid+1));
         const key = left.values.pop();
@@ -440,19 +458,19 @@ function splitB(left, path) {
         parent.values.splice(i, 0, key);
         parent.children.splice(i+1, 0, right);
         recordB(left.leaf ? "叶节点分裂" : "内部节点分裂",
-            `${fmt(key)} 移到父节点，左边保留 2 个键，右边保留 1 个键。子节点不再存 ${fmt(key)}。`,
+            `${fmt(key)} 移到父节点，左边保留 ${left.values.length} 个键，右边保留 ${right.values.length} 个键。子节点不再存 ${fmt(key)}。`,
             [parent, left, right], key);
         if (newRoot) recordB("建立新根", `${fmt(key)} 成为新根中的键，树高增加一层。`, [parent], key);
-        else if (parent.values.length > 3) recordB("父节点上溢", "父节点已有 4 个键，继续向上分裂。", [parent]);
+        else if (parent.values.length >= order) recordB("父节点上溢", `父节点已有 ${parent.values.length} 个键，继续向上分裂。`, [parent]);
         left = parent;
     }
 }
 
 function repairB(p, path) {
-    while (p !== bRoot && !p.values.length) {
+    while (p !== bRoot && p.values.length < bMin()) {
         const parent = path.pop(), group = parent.children;
         const i = group.indexOf(p), left = group[i-1], right = group[i+1];
-        const donor = left?.values.length > 1 ? left : right?.values.length > 1 ? right : null;
+        const donor = left?.values.length > bMin() ? left : right?.values.length > bMin() ? right : null;
         if (donor) {
             const fromLeft = donor === left, slot = fromLeft ? i-1 : i;
             const down = parent.values[slot], up = fromLeft ? donor.values.at(-1) : donor.values[0];
@@ -517,10 +535,10 @@ function selectTimeline() {
     if (view === "both") timeline = paired;
     else timeline = paired.filter((pair,i) => !i || pair[view] !== paired[i-1][view]);
 }
-function begin() {
+function begin(atEnd = false) {
     paired = pairedSteps();
     selectTimeline();
-    show(0);
+    show(atEnd ? timeline.length-1 : 0);
 }
 
 function displayFrame(prefix, frame, done) {
@@ -541,28 +559,30 @@ function displayFrame(prefix, frame, done) {
 function show(n, keepPosition = false) {
     index = n;
     if (!keepPosition) position = n > 0 && n === timeline.length-1 ? paired.length-1 : paired.indexOf(timeline[n]);
-    const last = n === timeline.length-1;
+    const keyDone = n === timeline.length-1;
+    const last = keyDone && item >= sequence.length-1;
     if (last) stop();
     const b = view === "plus" ? null : timeline[n].b;
     const plus = view === "b" ? null : timeline[n].plus;
     // 先决定面板数量，再测量画布宽度。
     $("bPanel").hidden = !b;
     $("plusPanel").hidden = !plus;
-    displayFrame("b", b, !last && b === bFrames.at(-1));
-    displayFrame("plus", plus, !last && plus === frames.at(-1));
-    $("title").textContent = currentId === null ? action : action + " " + fmt(currentId);
+    displayFrame("b", b, !keyDone && b === bFrames.at(-1));
+    displayFrame("plus", plus, !keyDone && plus === frames.at(-1));
+    $("orderInfo").textContent = `${order} 阶 · 两树同步 · 每个节点最多 ${order-1} 个键`;
+    const prefix = sequence.length > 1 ? `第 ${item+1}/${sequence.length} 个书号 · ` : "";
+    $("title").textContent = currentId === null ? action : prefix + action + " " + fmt(currentId);
     $("step").textContent = timeline.length > 1 ? `${n+1} / ${timeline.length}` : "";
     $("message").textContent = currentId === null ?
-        (action === "从空树开始" ? "输入 000 至 999 的书号。依次插入 010、020、030、040，观察第一次分裂。" :
-        "点击「查找」比较 030 在哪一层命中，再删除 030，观察前驱替换和根收缩。") :
-        view === "b" ? "四阶 B 树每个节点最多 3 个键，非根至少 1 个。分裂时第 3 个键上移。" :
-        view === "plus" ? "四阶 B+ 树非根叶至少 2 条记录。内部节点以右孩子的最小书号作为分隔键。" :
-        (last ? `两棵树均有 ${b.count} 种书。B 树共 ${bFrames.length} 步，B+ 树共 ${frames.length} 步。` :
-        "两边使用同一书号。步数不同时，先完成的一侧会保留结果。");
-    $("prev").disabled = n === 0;
+        "修改 M 会按原增删顺序重建两棵树。可一次输入多个书号，按输入顺序处理。" :
+        view === "b" ? bRule() : view === "plus" ? plusRule() :
+        keyDone ? `两棵树均有 ${b.count} 种书。当前书号在 B 树共 ${bFrames.length} 步，在 B+ 树共 ${frames.length} 步。` :
+        "两边同步处理当前书号，先完成的一侧保留结果。";
+    $("prev").disabled = n === 0 && item === 0;
     $("next").disabled = $("end").disabled = last;
     $("play").textContent = timer ? "Ⅱ 暂停" : last ? "↻ 重播" : "▶ 播放";
-    document.querySelector(".player").hidden = timeline.length < 2;
+    document.querySelector(".player").hidden = timeline.length < 2 && sequence.length < 2;
+    orderBox.disabled = $("apply").disabled = !last;
     keyBox.disabled = !last;
     for (const button of document.querySelectorAll("button[value]")) button.disabled = !last;
     $("track").hidden = timeline.length < 2;
@@ -583,93 +603,137 @@ function switchView(mode) {
     const n = view === "both" ? position : timeline.findIndex(pair => pair[view] === paired[position][view]);
     show(n, true);
 }
-// 手动翻到第 n 帧时，先停止定时器，避免下一秒自动跳走。
+
+// 只缓存当前书号的两组图。跨书号回看或更改阶数时，从增删记录重建。
+const edits = [];
+let sequence = [], item = 0;
+const bRule = () => `非根节点有 ${bMin()} 至 ${order-1} 个键。溢出时第 ${Math.floor(order/2)+1} 个键上移，内部命中即可停止。`;
+const plusRule = () => `非根叶有 ${Math.floor(order/2)} 至 ${order-1} 条记录，非根内部节点有 ${Math.ceil(order/2)} 至 ${order} 个孩子。遇到分隔键相等时向右查找。`;
+
+function both(op, id) {
+    operateB(op, id);
+    operate(op, id);
+}
+function rebuild(limit = edits.length) {
+    root = node(true);
+    bRoot = bNode();
+    for (let i=0; i<limit; i++) both(edits[i].op, edits[i].id);
+}
+function overview(title) {
+    stop();
+    action = title;
+    currentId = null;
+    sequence = [];
+    item = 0;
+    const label = root.leaf && !root.items.length ? "空树" : "已按新阶数重建";
+    frames = [{title:label, message:plusRule(), ...draw(root,[],null)}];
+    bFrames = [{title:label, message:bRule(), ...draw(bRoot,[],null)}];
+    begin();
+}
+
+function selectKey(next, atEnd = false) {
+    if (action !== "查找") {
+        if (next <= item) rebuild(edits.length - sequence.length + next);
+        else for (let i=item+1; i<next; i++) both(action, sequence[i]);
+    }
+    item = next;
+    currentId = sequence[item];
+    frames = [];
+    bFrames = [];
+    recording = true;
+    // 一棵树只有根，另一棵还要下降时，先同时显示定位过程。
+    if (action !== "查找" && bRoot.leaf !== root.leaf) {
+        const note = "根就是叶节点，已定位到目标位置。";
+        if (bRoot.leaf) recordB("定位 " + fmt(currentId), note, [bRoot], currentId);
+        else record("定位 " + fmt(currentId), note, [root], currentId);
+    }
+    both(action, currentId);
+    recording = false;
+    begin(atEnd);
+}
+function run(op, ids) {
+    stop();
+    action = op;
+    sequence = ids;
+    item = -1;
+    if (op !== "查找") for (const id of ids) edits.push({op, id});
+    if (ids.length === 1) keyBox.value = fmt(ids[0]);
+    selectKey(0);
+}
+
 function jump(n) {
     stop();
     show(n);
 }
-// 自动翻页，每一步留出阅读时间。播放结束后允许重看。
+function advance() {
+    if (index+1 < timeline.length) show(index+1);
+    else if (item+1 < sequence.length) selectKey(item+1);
+    else stop();
+}
 function play() {
-    if (timer) return stop();               // 再按一次暂停。
-    if (index === timeline.length-1) show(0); // 已到结果时从头重播。
-    $("play").textContent = "Ⅱ 暂停";
-    timer = setInterval(() => show(index+1), 2200);
-}
-
-
-// 只在运行操作时修改两棵树。回放和切换视图始终只读取快照。
-function run(op, id) {
-    stop();
-    action = op;
-    currentId = id;
-    keyBox.value = fmt(id);
-    frames = [];
-    bFrames = [];
-    recording = true;
-    operateB(op,id);
-    operate(op,id);
-    recording = false;
-    begin();
-}
-
-// 同一行数据依次送入两种算法。负数表示预先删除，演示开始前不记录步骤。
-const demos = {
-    "满叶": {seed:[10,20,30,40,50,60,70,80,90,100,95], op:"插入", id:98},
-    "分裂": {seed:[10,20,30,40,50,60,70,80,90], op:"插入", id:100},
-    "借位": {seed:[10,20,30,40,50,80,90,100,70,60,95], op:"删除", id:70},
-    "合并": {seed:[10,20,25,30,40,45,50,60,70,80,-25,-45], op:"删除", id:10},
-    "命中": {seed:[10,20,30,40], op:"查找", id:30}
-};
-function load(demo) {
-    stop();
-    root = node(true);
-    bRoot = bNode();
-    frames = [];
-    bFrames = [];
-    const example = demos[demo];
-    const seed = demo === "清空" ? [] : (example || demos["命中"]).seed;
-    for (const value of seed) {
-        const op = value < 0 ? "删除" : "插入";
-        operateB(op,Math.abs(value));
-        operate(op,Math.abs(value));
+    if (timer) return stop();
+    if ($("next").disabled) {
+        if (item > 0) selectKey(0);
+        else show(0);
     }
-    if (example) return run(example.op,example.id);
-    currentId = null;
-    action = seed.length ? "试着查找 030" : "从空树开始";
-    keyBox.value = seed.length ? "030" : "";
-    recording = true;
-    recordB(seed.length ? "030 只在根中" : "空树",
-        "节点有 4 个键时，第 3 个键上移。内部键也保存书号，命中即可停止。");
-    record(seed.length ? "030 同时出现在根和右叶" : "空树",
-        "叶子分裂时复制右叶最小书号。记录仍在叶子里，相等时继续向右查找。");
-    recording = false;
-    begin();
+    $("play").textContent = "Ⅱ 暂停";
+    timer = setInterval(advance, 1800);
 }
-for (const button of document.querySelectorAll("[data-mode]")) {
-    button.onclick = () => switchView(button.dataset.mode);
+function applyOrder() {
+    if (!$("settings").reportValidity()) return false;
+    const m = orderBox.valueAsNumber;
+    if (m !== order) {
+        order = m;
+        rebuild();
+        overview(`已应用 ${order} 阶`);
+    }
+    return true;
 }
-
-// 表单的回车键默认插入。原生输入校验通过后再把文本转为数字。
+$("settings").onsubmit = event => {
+    event.preventDefault();
+    applyOrder();
+};
+keyBox.oninput = () => keyBox.setCustomValidity("");
 $("tools").onsubmit = event => {
     event.preventDefault();
-    run(event.submitter?.value || "插入", Number(keyBox.value));
+    const parts = keyBox.value.trim().split(/[\s,，、;；]+/);
+    if (!parts.every(s => /^\d+$/.test(s) && Number.isSafeInteger(Number(s)))) {
+        keyBox.setCustomValidity("请输入 0 至 9007199254740991 的整数，用空格或逗号分隔。");
+        keyBox.reportValidity();
+        return;
+    }
+    if (applyOrder()) run(event.submitter?.value || "插入", parts.map(Number));
 };
-$("prev").onclick = () => jump(index-1);
-$("next").onclick = () => jump(index+1);
-$("end").onclick = () => jump(timeline.length-1);
+$("prev").onclick = () => {
+    stop();
+    if (index > 0) show(index-1);
+    else if (item > 0) selectKey(item-1, true);
+};
+$("next").onclick = () => { stop(); advance(); };
+$("end").onclick = () => {
+    stop();
+    if (item < sequence.length-1) selectKey(sequence.length-1, true);
+    else show(timeline.length-1);
+};
 $("play").onclick = play;
 $("track").onclick = event => {
     const n = Array.from($("track").children).indexOf(event.target);
     if (n >= 0) jump(n);
 };
-$("reset").onclick = () => load("初始");
-$("clear").onclick = () => { load("清空"); keyBox.focus(); };
-for (const button of document.querySelectorAll("[data-demo]")) {
-    button.onclick = () => load(button.dataset.demo); // 各个样例分别重建各自的起始树。
+$("clear").onclick = () => {
+    edits.length = 0;
+    rebuild();
+    orderBox.value = order;
+    keyBox.value = "";
+    keyBox.setCustomValidity("");
+    overview("从空树开始");
+    keyBox.focus();
+};
+for (const button of document.querySelectorAll("[data-mode]")) {
+    button.onclick = () => switchView(button.dataset.mode);
 }
-// 窗口变窄或手机旋转时，把当前步骤的重点重新移回可视区域。
 window.addEventListener("resize", () => show(index, true));
-load("初始");
+overview("从空树开始");
 </script>
 </body>
 </html>
