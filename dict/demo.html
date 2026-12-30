@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>红黑树 · 插入与删除验收演示</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:#193443;background:#f3f7f8;--green:#08776a;--muted:#5d7581;--edge:#d8e4e9}
+body{margin:0}
+button{font:inherit;font-size:14px;color:inherit;border:1px solid #ccdbe0;border-radius:8px;background:white;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;padding:8px 13px}
+button:hover:enabled{background:#edf8f5;border-color:#76b6ab}
+button:focus-visible{outline:3px solid #7fd6c6;outline-offset:1px}
+button:disabled{cursor:default;opacity:.42}
+button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+button.primary{background:var(--green);color:white;border-color:var(--green);font-weight:600}
+button.primary:hover:enabled{background:#045d54}
+button.quiet{background:transparent;border-color:transparent;color:var(--muted);padding-inline:6px}
+main{width:min(1360px,95%);margin:clamp(12px,3.4vh,38px) auto 12px}
+header,h1,.actions,.tabs,.head,.playbar,.legend,.stephead,.spread,.controls,.subbar{display:flex;align-items:center;gap:10px}
+header,.head,.playbar,.spread,.subbar{justify-content:space-between}
+h1,h2,p{margin:0}
+h1{font-size:26px;letter-spacing:-.5px}
+h1 small{font-size:15px;color:var(--muted);font-weight:500;letter-spacing:1px;border-left:1px solid #cadbe0;padding-left:15px;margin-left:4px}
+#all,#featured{color:var(--green);font-weight:600}
+#all[aria-pressed=true],#featured[aria-pressed=true]{background:#e2f4ee;border-color:#80bfb2}
+.workspace{display:grid;grid-template-columns:270px minmax(0,1fr);gap:17px;margin:19px 0 12px;align-items:stretch}
+aside,article{background:white;border:1px solid var(--edge);border-radius:16px;min-width:0;overflow:hidden;box-shadow:0 4px 14px #30475405}
+aside{display:flex;flex-direction:column}
+.tabs{background:#edf3f5;border-radius:10px;gap:3px;margin:14px 14px 6px;padding:4px}
+.tabs button{flex:1;border:none;background:transparent;padding:6px;font-weight:600}
+.tabs button[aria-pressed=true]{background:white;box-shadow:0 1px 5px #19344318;color:var(--green)}
+.tabs span{font-size:12px;opacity:.8}
+#list{height:0;flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#c4d6db transparent;padding:0 12px 14px}
+#list h3{font-size:12px;letter-spacing:.6px;color:var(--muted);margin:15px 10px 5px;font-weight:550}
+.entry{display:flex;width:100%;margin:2px 0;border:1px solid transparent;padding:8px 9px;gap:10px;justify-content:flex-start;text-align:left}
+.entry span{font:12px ui-monospace,Consolas,monospace;color:#738994}
+.entry[aria-current=true]{color:#056958;background:#e5f5f0;font-weight:650}
+.entry[aria-current=true] span{color:#08776a}
+.entry[aria-current=true]::after{content:"";margin-left:auto;width:6px;height:6px;background:#108879;border-radius:50%}
+article{display:flex;flex-direction:column}
+.intro{padding:19px 23px 14px;border-bottom:1px solid #e2eaed}
+.head{flex-wrap:wrap}
+h2{font-size:21px;display:flex;align-items:center;flex-wrap:wrap;gap:11px;line-height:1.4}
+#op{font-size:15px;border-radius:7px;background:#e4f5f0;color:#08675d;padding:5px 10px;font-variant-numeric:tabular-nums}
+#op.remove{background:#fcebee;color:#ac3443}
+#caseId{font-size:13px;color:var(--muted);font-weight:500}
+.spread{gap:7px}
+.spread button{padding:6px 9px;font-size:13px}
+#seed{margin-top:9px;color:var(--muted);font-size:13px;word-break:break-word}
+#seed b{color:#385765;font-weight:500;letter-spacing:.4px}
+.subbar{padding:13px 22px 0;color:var(--muted);font-size:13px;flex-wrap:wrap}
+.legend{gap:15px;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:6px}
+i{display:inline-block;background:#213442;border-radius:50%;width:11px;height:11px}
+i.red{background:#c63847}
+i.mark{background:none;border:2px solid #d88b15}
+i.gap{background:none;border:2px dashed #7358bb}
+#status.ok{color:var(--green);font-weight:650}
+#canvas{display:flex;align-items:center;justify-content:center;min-height:clamp(295px,45vh,580px);padding:7px 12px;overflow:auto;background:radial-gradient(#e4edf0 1px,transparent 1px) center/20px 20px}
+#graph{display:block;flex:none;overflow:visible}
+#graph text{text-anchor:middle;dominant-baseline:central}
+#graph .num{font:650 18px ui-monospace,Consolas,monospace;fill:white}
+#graph .role{font:600 13px system-ui,"Microsoft YaHei",sans-serif}
+#rail{display:flex;gap:5px;padding:0 20px}
+#rail button{display:block;flex:1;min-width:0;padding:7px 0;border:none;background:transparent}
+#rail button::before{content:"";display:block;background:#dce9ea;height:5px;border-radius:3px}
+#rail .done::before{background:#61b4a4}
+#rail [aria-current=step]::before{background:var(--green)}
+#rail button:hover:enabled::before{background:#e0992d}
+.caption{background:#f0f9f6;padding:14px 22px;min-height:106px;border-block:1px solid #dbeee8}
+.stephead{flex-wrap:wrap;gap:8px}
+#step{font-size:13px;letter-spacing:.5px;color:var(--green);font-weight:650}
+#why{font-size:16px}
+#turns{margin-left:auto;color:#59717b;font-size:13px}
+#note{color:#374f5b;font-size:15px;margin-top:5px;line-height:1.65}
+.playbar{padding:14px 21px;flex-wrap:wrap}
+.controls{gap:7px}
+#play{min-width:114px}
+#tips{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 5px}
+#tips a{color:#336b68;text-decoration:none}
+#tips a:hover{text-decoration:underline}
+[hidden]{display:none!important}
+@media(min-width:901px){
+aside{position:relative;contain:size}
+#list{position:absolute;inset:65px 0 0;height:auto}
+#canvas{height:clamp(295px,calc(100vh - 451px),580px);min-height:0}
+}
+@media(min-width:901px) and (max-height:750px){
+main{margin-top:12px}.workspace{margin-top:12px}.intro{padding-block:12px}
+#canvas{height:clamp(276px,calc(100vh - 393px),370px)}.caption{min-height:91px;padding-block:10px}.playbar{padding-block:10px}
+}
+@media(max-width:1050px){
+.workspace{grid-template-columns:245px minmax(0,1fr);gap:12px}
+#list{padding-inline:6px}.entry{gap:7px;font-size:13px}
+h1 small{display:none}
+.intro,.caption,.playbar,.subbar{padding-inline:15px}
+}
+@media(max-width:900px){
+.workspace{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+aside{flex-direction:row;align-items:center}
+.tabs{margin:8px;gap:1px;flex:none}
+.tabs button{padding:5px 9px}
+#list{display:flex;height:auto;gap:4px;align-items:center;padding:7px 7px 7px 0}
+#list h3,.entry[aria-current=true]::after{display:none}
+.entry{width:auto;margin:0;padding:6px 10px}
+#canvas{height:clamp(260px,37vh,420px);min-height:0;justify-content:safe center}
+#tips span{display:none}
+}
+@media(max-width:620px){
+main{margin-top:10px;width:96%}
+h1{font-size:19px;gap:4px}
+#featured svg,#all svg{display:none}
+.actions button{padding:7px 6px;font-size:12px}h1 svg{width:28px}
+.actions,.tabs{gap:4px}
+button{font-size:13px;padding:7px 9px;gap:5px}
+#full span{display:none}
+aside{display:block}.tabs{margin:7px 8px 2px}.tabs button{padding:4px}
+#list{padding:5px 8px 8px}
+.head{gap:6px}h2{font-size:17px;gap:6px}
+#op{font-size:13px;padding:4px 6px}
+#caseId{display:none}
+.intro,.caption,.playbar,.subbar{padding-inline:11px}
+.intro{padding-block:10px}#seed{font-size:12px;margin-top:6px}
+.legend{gap:9px}.subbar{font-size:12px;gap:6px;padding-top:8px}
+.spread button{padding:6px}.spread button span{display:none}
+#canvas{height:clamp(210px,34vh,360px);justify-content:safe center}
+#rail{padding-inline:10px}.caption{padding-block:10px}
+#note{font-size:14px}.playbar{padding-block:10px;gap:7px}
+#play{min-width:86px}
+.controls{gap:5px}#back svg,#next svg,#end svg,#restart svg{display:none}
+#tips{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1><svg width="38" height="35" viewBox="0 0 38 35" aria-hidden="true">
+    <path d="M6 27L19 7L32 27" stroke="#243a48" stroke-width="2.5" fill="none"/>
+    <circle cx="19" cy="7" r="7" fill="#213442"/><circle cx="6" cy="27" r="6" fill="#c63847"/><circle cx="32" cy="27" r="6" fill="#c63847"/>
+  </svg>红黑树<small>插入与删除 · 验收演示</small></h1>
+  <div class="actions">
+    <button id="featured" aria-pressed="false" title="6 个重点案例，约 2 分钟">重点连播</button>
+    <button id="all" aria-pressed="false">全部连播</button>
+    <button id="full" title="全屏演示" aria-label="全屏演示"></button>
+  </div>
+</header>
+<div class="workspace">
+  <aside aria-label="案例目录">
+    <div class="tabs"><button id="ins">插入</button><button id="del">删除</button></div>
+    <nav id="list" aria-label="选择案例，自动播放"></nav>
+  </aside>
+  <article>
+    <div class="intro">
+      <div class="head">
+        <h2><span id="op"></span><span id="title"></span><span id="caseId"></span></h2>
+        <div class="spread">
+          <button id="prevCase" aria-label="上一例" title="上一例"></button>
+          <button id="nextCase" aria-label="下一例" title="下一例"></button>
+        </div>
+      </div>
+      <p id="seed"></p>
+    </div>
+    <div class="subbar">
+      <div class="legend"><span><i></i>黑节点</span><span><i class="red"></i>红节点</span><span><i class="mark"></i>关注节点</span><span id="gapLegend"><i class="gap"></i>缺黑</span></div>
+      <span id="status"></span>
+    </div>
+    <div id="canvas"><svg id="graph" role="img" aria-label="红黑树"></svg></div>
+    <div id="rail" aria-label="跳转到指定步骤"></div>
+    <div class="caption" role="status" aria-live="polite">
+      <div class="stephead"><span id="step"></span><strong id="why"></strong><span id="turns"></span></div>
+      <p id="note"></p>
+    </div>
+    <div class="playbar">
+      <button class="quiet" id="restart">从头看</button>
+      <div class="controls">
+        <button id="back">上一步</button>
+        <button id="play" class="primary">播放</button>
+        <button id="next">下一步</button>
+      </div>
+      <button class="quiet" id="end">到结果</button>
+    </div>
+  </article>
+</div>
+<div id="tips"><a href="index.html">返回自由操作页 ↗</a><span>空格 播放或暂停　← → 切换步骤　↑ ↓ 切换案例</span>空叶 NIL 按黑色处理，图中只显示缺黑位置的空叶。</div>
+</main>
+<script>
+"use strict"
+// 最后一列是预期经过的源码分支，用于检测案例和标题是否一致。
+const cases=[]
+function add(op,group,title,seed,key,route) {
+  const number=cases.filter(c=>c.op===op).length+1
+  const id=(op==='插入'?'I':'D')+String(number).padStart(2,'0')
+  cases.push({id,op,group,title,seed,key,route})
+}
+const ins=(...args)=>add('插入',...args)
+const del=(...args)=>add('删除',...args)
+ins('叔黑 · 旋转','LL · 右旋',[50,30,70,20],10,'LL')
+ins('叔黑 · 旋转','LR · 左旋再右旋',[50,30,70,10],20,'LR')
+ins('叔黑 · 旋转','RR · 左旋',[50,30,70,80],90,'RR')
+ins('叔黑 · 旋转','RL · 右旋再左旋',[50,30,70,90],80,'RL')
+ins('基础与边界','空树插入根',[],20,'first')
+ins('基础与边界','黑父 · 插入左侧',[20],10,'blackParent')
+ins('基础与边界','黑父 · 插入右侧',[20],30,'blackParent')
+ins('基础与边界','重复键',[20,10,30],10,'dup')
+ins('叔红 · 变色','父在左，叔在右',[20,10,30],5,'UL')
+ins('叔红 · 变色','父在右，叔在左',[20,10,30],35,'UR')
+ins('叔红 · 变色','上移后遇黑父',[10,20,30,40,50],60,'UR')
+ins('连续修复','两次变色传到根',[5,10,15,20,25,30,35,40,45],50,'UR UR')
+ins('连续修复','变色后 LL 单旋',[80,70,60,50,40,30,20],10,'UL LL')
+ins('连续修复','变色后 RR 单旋',[10,20,30,40,50,60,70],80,'UR RR')
+ins('连续修复','变色后 LR 双旋',[10,35,40,30,5,15,25],20,'UL LR')
+ins('连续修复','变色后 RL 双旋',[5,30,10,35,40,20,15],25,'UR RL')
+
+del('基础与边界','摘掉红叶',[20,10,30],10,'redLeaf')
+del('基础与边界','删除唯一黑根',[20],20,'leaf atRoot')
+del('基础与边界','左红孩子接替根',[20,10],20,'child paint')
+del('基础与边界','右红孩子接替根',[20,30],20,'child paint')
+del('基础与边界','黑节点仅有左孩子',[30,20,40,10],20,'child paint')
+del('基础与边界','黑节点仅有右孩子',[30,20,40,50],40,'child paint')
+del('基础与边界','删除不存在的键',[20,10,30],25,'miss')
+del('基础与边界','从空树删除',[],20,'empty')
+del('两个孩子 · 后继替换','直接后继为红叶',[20,10,30],20,'two direct redLeaf')
+del('两个孩子 · 后继替换','深层后继为红叶',[20,10,30,25],20,'two deep redLeaf')
+del('两个孩子 · 后继替换','后继带右孩子',[20,10,30,25,40,28],20,'two deep child paint')
+del('两个孩子 · 后继替换','黑后继触发补黑',[5,10,15,20,25,30],10,'two deep leaf 4L')
+del('两个孩子 · 后继替换','红目标，黑后继',[5,30,10,25,15,20],25,'two direct leaf 3R 4R')
+
+// 同一形态的左右镜像使用反向键序，保留预备操作的插入或删除方向。
+function pair(group,title,seed,key,route) {
+  del(group,title+' · 左缺口',seed,key,'leaf '+route)
+  const sum=Math.max(...seed)+Math.min(...seed.map(Math.abs))
+  const mirror=k=>Math.sign(k)*(sum-Math.abs(k))
+  del(group,title+' · 右缺口',seed.map(mirror),mirror(key),'leaf '+route.replaceAll('L','R'))
+}
+pair('① 红兄弟','换出黑兄弟',[10,20,30,40,50,60],10,'1L 2aL paint')
+pair('② 黑兄弟，双黑侄','②a 红父补黑',[5,10,25,15,20,30,-20],15,'2aL paint')
+pair('② 黑兄弟，双黑侄','②b 黑父到根',[20,10,30,40,-40],10,'2bL atRoot')
+pair('③ 近红远黑','转为远侄红',[20,10,30,25],10,'3L 4L')
+pair('④ 远侄红','近黑远红',[20,10,30,40],10,'4L')
+pair('④ 远侄红','两个侄子都红',[20,10,30,40,25],10,'4L')
+pair('连续修复','① → ④',[5,10,25,15,30,20],5,'1L 4L')
+pair('连续修复','① → ③ → ④',[10,5,30,25,20,15],5,'1L 3L 4L')
+pair('连续修复','②b → ④',[5,10,15,20,25,30,35,40,45,50],5,'2bL 4L')
+pair('连续修复','②b 连续上移',[5,10,15,20,25,30,35,40,45,50,-50,-45,-35],5,'2bL 2bL atRoot')
+
+// 每例先按固定序列重建，再记录目标操作。正数插入，负数删除。
+function simulate(seed, op, key, capture=true) {
+  let root=null, serial=0, tracing=false, rotations=0
+  const frames=[], codes=[]
+  const red=p=>!!p?.red
+  const side=left=>left?'左':'右'
+  const turn=left=>side(left)+'旋'
+  const color=p=>red(p)?'红':'黑'
+  const name=p=>p?String(p.key):'NIL'
+  const describe=p=>name(p)+'（'+color(p)+'）'
+  const tag=code=>{ if(tracing) codes.push(code) }
+
+  // gap 可以是实际子树或空位置。只画发生缺黑的 NIL，其余空叶均省略。
+  function record(title,text,roles=[],gap=null) {
+    if(!tracing || !capture) return
+    const labels=new Map(roles)
+    function copy(p,parent=null,left=false) {
+      if(!p) {
+        if(gap && !gap.node && gap.parent===parent && left===gap.left)
+          return {id:-1,key:'NIL',gap:true,label:'缺黑',red:false}
+        return null
+      }
+      return {id:p.id,key:p.key,red:p.red,label:labels.get(p)||(gap?.node===p?'缺黑':''),gap:gap?.node===p,
+        left:copy(p.left,p,true),right:copy(p.right,p,false)}
+    }
+    frames.push({title,text,tree:copy(root),rotations})
+  }
+  function replace(x,y) {
+    if(!x.parent) root=y
+    else if(x===x.parent.left) x.parent.left=y
+    else x.parent.right=y
+    if(y) y.parent=x.parent
+  }
+  function rotate(x,left) {
+    const up=left?'right':'left', down=left?'left':'right', y=x[up]
+    x[up]=y[down]
+    if(x[up]) x[up].parent=x
+    replace(x,y)
+    y[down]=x
+    x.parent=y
+    if(tracing) rotations++
+  }
+  function insert(k) {
+    let p=root, parent=null
+    while(p) {
+      if(k===p.key) {
+        tag('dup')
+        record('命中已有键',`树中已有 ${k}，不增加节点。词典模式下同名词只更新释义。`,[[p,'已有键']])
+        return
+      }
+      parent=p
+      p=k<p.key?p.left:p.right
+    }
+    if(!parent) tag('first')
+    else if(!parent.red) tag('blackParent')
+    let x={key:k,id:++serial,parent,red:true,left:null,right:null}
+    if(!parent) root=x
+    else if(k<parent.key) parent.left=x
+    else parent.right=x
+    record('放入红节点',parent?
+      `把 ${k} 接在 ${parent.key} 的${side(k<parent.key)}侧。`+(parent.red?'父子连续为红，检查叔叔的颜色。':'父节点为黑，黑高不变，无需旋转。'):
+      `${k} 是第一个节点。新节点初始为红，接下来要把根染黑。`,[[x,'新节点'],[parent,'父']])
+    while(red(x.parent)) {
+      parent=x.parent
+      const grand=parent.parent,left=parent===grand.left
+      const uncle=left?grand.right:grand.left
+      const shape=(left?'L':'R')+(x===parent.left?'L':'R')
+      const roles=[[x,'当前'],[parent,'父'],[uncle,'叔'],[grand,'祖父']]
+      if(red(uncle)) {
+        tag(left?'UL':'UR')
+        record('叔叔为红',`父 ${parent.key} 和叔叔 ${uncle.key} 都是红色，先变色，再向上检查。`,roles)
+        parent.red=uncle.red=false
+        grand.red=true
+        x=grand
+        record('变色，上移检查',`父和叔叔变黑，祖父 ${grand.key} 变红。`+
+          (x===root?'它是根，下一步恢复黑根。':red(x.parent)?`它和父节点 ${x.parent.key} 又出现连续红色。`:'上一层的父节点为黑，修复结束。'),
+          [[x,'当前'],[parent,'变黑'],[uncle,'变黑'],[x.parent,'上层父']])
+        continue
+      }
+      tag(shape)
+      const bend=shape==='LR'||shape==='RL'
+      record(shape+' · 叔叔为黑',`叔叔 ${describe(uncle)}。从祖父到当前节点是${side(left)}${side(x===parent.left)}形，`+
+        (bend?'先绕父节点旋转，把折线转直。':'已经是直线，直接变色并绕祖父旋转。'),roles)
+      if(bend) {
+        const old=parent
+        rotate(old,left)
+        parent=x
+        record(turn(left)+' '+old.key,`${parent.key} 上升，${old.key} 成为它的${side(left)}孩子。现在是${left?'LL':'RR'} 直线。`,
+          [[old,'原父'],[parent,'上升'],[grand,'祖父']])
+      }
+      parent.red=false
+      grand.red=true
+      rotate(grand,!left)
+      record(turn(!left)+' '+grand.key+' 并变色',`${parent.key} 变黑、${grand.key} 变红。绕 ${grand.key} ${turn(!left)}，${parent.key} 成为这棵子树的根。`,
+        [[parent,'上升'],[grand,'下降']])
+      break
+    }
+    if(red(root)) {
+      root.red=false
+      record('根节点染黑',`把根 ${root.key} 染黑。所有从根出发的路径同步增加一个黑节点。`,[[root,'根']])
+    }
+  }
+  function erase(k) {
+    let target=root
+    while(target && target.key!==k) target=k<target.key?target.left:target.right
+    if(!target) {
+      tag(root?'miss':'empty')
+      record('没有找到目标',root?`沿查找路径到达空叶，树中没有 ${k}。`:'空树没有可删除的节点。')
+      return
+    }
+    if(target.left && target.right) {
+      const old=target
+      target=old.right
+      while(target.left) target=target.left
+      tag('two')
+      tag(target===old.right?'direct':'deep')
+      record('找中序后继',`${k} 有两个孩子。先向右，再走到最左，找到后继 ${target.key}。用它的键替换 ${k}，保留原位置的颜色。`,
+        [[old,'目标'],[target,'后继']])
+      old.key=target.key
+    }
+    let gap=target.left||target.right,parent=target.parent
+    const lost=!target.red, removed=target.key
+    replace(target,gap)
+    const deficit=()=>({node:gap,parent,left:!!parent && gap===parent.left})
+    if(!lost) {
+      tag('redLeaf')
+      record('摘掉红叶',`实际摘掉的是红色的 ${removed}，路径没有少黑节点，无需修复。`,[[parent,'父']])
+      return
+    }
+    tag(gap?'child':'leaf')
+    record('摘掉黑节点',`实际摘掉黑色的 ${removed}。`+(gap?`红孩子 ${gap.key} 接替它，可以直接补黑。`:
+      parent?`${parent.key} 的${side(gap===parent.left)}侧少一个黑节点，虚线圈标出缺口。`:'根被删除，树变为空树。'),
+      [[gap,'接替'],[parent,'父']],parent||gap?deficit():null)
+    while(gap!==root && !red(gap)) {
+      const left=gap===parent.left
+      const dir=left?'L':'R'
+      let b=left?parent.right:parent.left
+      if(red(b)) {
+        tag('1'+dir)
+        record('① 兄弟为红',`缺口在${side(left)}侧。兄弟 ${b.key} 为红，先把兄弟染黑、父 ${parent.key} 染红，再绕父${turn(left)}。`,
+          [[parent,'父'],[b,'红兄弟']],deficit())
+        const old=b
+        b.red=false
+        parent.red=true
+        rotate(parent,left)
+        b=left?parent.right:parent.left
+        record('① 换出黑兄弟',`${old.key} 上升。缺口还在原处，新兄弟是黑色的 ${b.key}，继续看它的孩子。`,
+          [[old,'上升'],[parent,'父'],[b,'新兄弟']],deficit())
+      }
+      const near=left?b.left:b.right
+      let far=left?b.right:b.left
+      const relatives=()=>[[parent,'父'],[b,'兄弟'],[left?b.left:b.right,'近侄'],[far,'远侄']]
+      if(!red(near) && !red(far)) {
+        tag((parent.red?'2a':'2b')+dir)
+        record('② 两个侄子都黑',`黑兄弟 ${b.key} 的近侄 ${describe(near)}、远侄 ${describe(far)}。兄弟无法借黑，把它染红。`,
+          relatives(),deficit())
+        b.red=true
+        gap=parent
+        parent=gap.parent
+        record(gap.red?'②a 缺口移到红父':'②b 缺口移到黑父',
+          `兄弟 ${b.key} 变红，缺黑上移到 ${gap.key}。`+(gap.red?'红父可以直接变黑。':gap===root?'已经到根，所有路径同时少一个黑节点。':'父为黑且尚未到根，继续向上修复。'),
+          [[gap,'缺黑'],[b,'变红']],deficit())
+        continue
+      }
+      if(!red(far)) {
+        tag('3'+dir)
+        record('③ 近侄红、远侄黑',`近侄 ${near.key} 为红，远侄 ${describe(far)}。把近侄染黑、兄弟染红，再绕兄弟 ${b.key} ${turn(!left)}。`,
+          relatives(),deficit())
+        near.red=false
+        b.red=true
+        rotate(b,!left)
+        far=b
+        b=near
+        record('③ 转为远侄红',`${b.key} 成为新兄弟，原兄弟 ${far.key} 变成红色远侄，接着执行 ④。`,relatives(),deficit())
+      }
+      tag('4'+dir)
+      record('④ 远侄为红',`黑兄弟 ${b.key} 继承父 ${parent.key} 的颜色，父与远侄 ${far.key} 染黑。绕父${turn(left)}。`,
+        relatives(),deficit())
+      b.red=parent.red
+      parent.red=far.red=false
+      rotate(parent,left)
+      record('④ '+turn(left)+'补黑',`${b.key} 上升，${parent.key} 进入原缺口一侧。两侧黑高相等，修复结束。`,
+        [[b,'上升'],[parent,'原父'],[far,'变黑']])
+      return
+    }
+    if(red(gap)) {
+      tag('paint')
+      gap.red=false
+      record('红节点补黑',`把 ${gap.key} 从红色改为黑色，补回缺少的一个黑节点。`,[[gap,'变黑']])
+    } else {
+      tag('atRoot')
+      record('缺口到根',gap?'根保持黑色。所有路径的黑节点数相等，无需继续向上修复。':'空树满足红黑树性质，修复结束。',[[gap,'根']])
+    }
+  }
+  // 操作前后都检查父指针、次序、根色、红红冲突、各条路径黑节点数和键集合。
+  function verify(values) {
+    const ordered=[]
+    function walk(p,up) {
+      if(!p) return 0
+      if(p.parent!==up || (red(p)&&red(up))) throw Error('父指针或颜色异常')
+      const l=walk(p.left,p)
+      ordered.push(p.key)
+      const r=walk(p.right,p)
+      if(l!==r) throw Error('黑高不一致')
+      return l+(p.red?0:1)
+    }
+    const black=walk(root,null)
+    if(red(root) || ordered.join()!==[...values].sort((a,b)=>a-b).join()) throw Error('根色或键序异常')
+    return {black,ordered}
+  }
+  const values=new Set()
+  for(const k of seed) {
+    if(k>0) {insert(k);values.add(k)}
+    else {erase(-k);values.delete(-k)}
+  }
+  const before=verify(values)
+  tracing=true
+  let p=root,last=null
+  while(p && p.key!==key) { last=p; p=key<p.key?p.left:p.right }
+  const reason=op==='插入' ?
+    p?`键 ${key} 已经存在，检查是否会产生重复节点。`:
+    last?`按搜索顺序，${key} 应放在 ${last.key} 的${side(key<last.key)}侧。先看父节点是什么颜色。`:'当前为空树，第一个键将成为根节点。':
+    p?`找到 ${describe(p)}，它有 ${Number(!!p.left)+Number(!!p.right)} 个非空孩子。先确定实际摘掉哪个节点。`:
+    last?`查到 ${last.key} 后，${side(key<last.key)}孩子为空。`:'当前为空树，检查删除的返回结果。'
+  record('操作前',reason,[[p||last,p?'目标':op==='插入'?'父':'末节点']])
+  if(op==='插入') {insert(key);values.add(key)}
+  else {erase(key);values.delete(key)}
+  const after=verify(values)
+  record('校验通过',`根${root?'为黑色':'为空'}，没有连续红节点。每条根到 NIL 的路径含 ${after.black} 个黑色实节点，中序序列与预期一致。`)
+  return {root,frames,codes,rotations,before,after}
+}
+function makeCase(c) {
+  const result=simulate(c.seed,c.op,c.key)
+  if(result.codes.join(' ')!==c.route) throw Error(c.id+' 分支不匹配 '+result.codes.join(' '))
+  return result
+}
+
+const $=id=>document.getElementById(id)
+const icons={
+  play:'M7 4l12 8-12 8Z',pause:'M8 5v14M16 5v14',next:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',
+  start:'M3 5v6h6M4 11a8 8 0 1 1 2 7',end:'M5 5l10 7-10 7ZM19 5v14',
+  all:'M3 5h18M3 11h9M3 17h6M15 10l7 5-7 5Z',full:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  exit:'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5'
+}
+const icon=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[id]}"/></svg>`
+$('prevCase').innerHTML=icon('back')+'<span>上一例</span>'
+$('nextCase').innerHTML='<span>下一例</span>'+icon('next')
+$('restart').innerHTML=icon('start')+'从头看'
+$('back').innerHTML=icon('back')+'上一步'
+$('next').innerHTML='下一步'+icon('next')
+$('end').innerHTML='到结果'+icon('end')
+const split=cases.findIndex(c=>c.op==='删除')
+$('ins').innerHTML='插入 <span>'+split+'</span>'
+$('del').innerHTML='删除 <span>'+(cases.length-split)+'</span>'
+
+// 各帧使用同一个视口。旋转时节点按实体编号移动，连线跟随两端。
+function place(tree) {
+  const nodes=new Map()
+  let width=0,height=0
+  function visit(p,depth,parent) {
+    if(!p) return
+    visit(p.left,depth+1,p)
+    const x=width+42,y=42+depth*105
+    width+=84
+    height=Math.max(height,y+65)
+    nodes.set(p.id,{...p,x,y,parent:parent?.id})
+    visit(p.right,depth+1,p)
+  }
+  visit(tree,0,null)
+  for(const p of nodes.values()) p.x-=width/2
+  return {nodes,width,height}
+}
+let scene,frameIndex=-1,caseIndex=-1,timer=null,queue=null,queueIndex=0
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+function draw(frame,prev) {
+  const svg=$('graph'), board=$('canvas')
+  const {width,height}=scene
+  const scale=Math.min(1.1,Math.max(.67,(board.clientWidth-24)/width), (board.clientHeight-14)/height)
+  const spread=Math.min(1.42, Math.max(1,(board.clientWidth-30)/(scale*width)))
+  const roleSize=Math.min(18,Math.max(13,12.5/scale))
+  const numSize=Math.min(23,Math.max(18,16/scale))
+  svg.setAttribute('viewBox',`${-width*spread/2} 0 ${width*spread} ${height}`)
+  svg.setAttribute('width',width*scale*spread)
+  svg.setAttribute('height',height*scale)
+  svg.setAttribute('aria-label',frame.title+'。'+frame.text)
+  const stretch=layout=>new Map(Array.from(layout.nodes,([id,p])=>[id,{...p,x:p.x*spread}]))
+  const nodes=stretch(frame.layout)
+  const previous=prev && stretch(prev.layout)
+  let edges='',blocks='',focus=null
+  for(const p of nodes.values()) {
+    const old=previous?.get(p.id)
+    const parent=nodes.get(p.parent)
+    if(parent) {
+      const q=previous?.get(parent.id)
+      const path=`M${parent.x} ${parent.y}L${p.x} ${p.y}`
+      const move=q && old?`<animate attributeName="d" from="M${q.x} ${q.y}L${old.x} ${old.y}" to="${path}" dur=".38s"/>`:''
+      const stroke=p.gap?'#8267bf':p.label && parent.label?'#dba451':'#99afbc'
+      edges+=`<path d="${path}" fill="none" stroke="${stroke}" stroke-width="2.5">${move}</path>`
+    }
+    if(p.gap || (p.label && focus===null)) focus=p.x
+    let move=''
+    if(old && (p.x!==old.x || p.y!==old.y))
+      move=`<animateTransform attributeName="transform" type="translate" from="${old.x} ${old.y}" to="${p.x} ${p.y}" dur=".38s"/>`
+    else if(prev && !old) move='<animate attributeName="opacity" from="0" to="1" dur=".28s"/>'
+    const ink=p.gap?'#6e50ae':'#975c08'
+    blocks+=`<g transform="translate(${p.x} ${p.y})">${move}`
+    if(p.gap) blocks+='<circle r="32" fill="#f2edff" stroke="#7752b9" stroke-dasharray="6 4" stroke-width="3"/>'
+    else if(p.label) blocks+='<circle r="31" fill="#fff4d9" stroke="#e4a233" stroke-width="2.8"/>'
+    blocks+=`<circle r="27" fill="${p.red?'#c63847':'#213442'}"/>
+       <text class="num" style="font-size:${p.id===-1?numSize*.75:numSize}px">${p.key}</text>`
+    if(p.label) {
+      const w=12+p.label.length*roleSize
+      blocks+=`<rect x="${-w/2}" y="35" width="${w}" height="22" rx="7" fill="${p.gap?'#f1ebfc':'#fff5df'}"/>
+       <text class="role" style="font-size:${roleSize}px" y="46" fill="${ink}">${p.label}</text>`
+    }
+    blocks+='</g>'
+  }
+  svg.innerHTML=nodes.size?edges+blocks:`<g transform="translate(0 ${height/2})"><rect x="-46" y="-22" width="92" height="44" rx="12" stroke="#96aeb9" fill="#f5f8fa" stroke-dasharray="5 4"/><text fill="#607884">空树</text></g>`
+  if(prev) svg.setCurrentTime(0)
+  if(board.scrollWidth>board.clientWidth) board.scrollLeft=(board.scrollWidth-board.clientWidth)/2+(focus??0)*scale
+}
+
+function directory() {
+  const c=cases[caseIndex],list=$('list')
+  $('ins').setAttribute('aria-pressed',c.op==='插入')
+  $('del').setAttribute('aria-pressed',c.op==='删除')
+  if(list.dataset.op!==c.op){
+    list.dataset.op=c.op
+    let group='',html=''
+    cases.forEach((it,i)=>{
+      if(it.op!==c.op) return
+      if(group!==it.group){ group=it.group;html+='<h3>'+group+'</h3>' }
+      html+=`<button class="entry" data-idx="${i}"><span>${it.id}</span>${it.title}</button>`
+    })
+    list.innerHTML=html
+    list.scrollTop=list.scrollLeft=0
+  }
+  for(const b of list.querySelectorAll('button')) b.setAttribute('aria-current',Number(b.dataset.idx)===caseIndex)
+  const selected=list.querySelector('[aria-current=true]')
+  const area=list.getBoundingClientRect(),box=selected.getBoundingClientRect()
+  if(box.bottom>area.bottom || box.top<area.top) list.scrollTop+=box.top-area.top-area.height/2+box.height/2
+  if(box.right>area.right || box.left<area.left) list.scrollLeft+=box.left-area.left-area.width/2+box.width/2
+}
+
+const highlights=['I02','I12','D10','D17','D28','D32'].map(id=>cases.findIndex(c=>c.id===id))
+const fullList=cases.map((c,i)=>i)
+function buttons(){
+  const end=frameIndex===scene.frames.length-1
+  $('back').disabled=frameIndex===0
+  $('next').disabled=$('end').disabled=end
+  $('play').innerHTML=timer!==null?icon('pause')+'暂停':queue?icon('play')+'继续连播':end?icon('start')+'重播本例':icon('play')+'播放本例'
+  for(const [id,items,label] of [['featured',highlights,'重点连播'],['all',fullList,'全部连播']]) {
+    const active=queue===items
+    $(id).innerHTML=active?icon('pause')+`停止 ${queueIndex+1}/${queue.length}`:icon(id==='all'?'all':'play')+label
+    $(id).setAttribute('aria-pressed',active)
+  }
+}
+function render(n,animate=true) {
+  const prev=animate && !reduced.matches?scene.frames[frameIndex]:null
+  frameIndex=n
+  const f=scene.frames[n],end=n===scene.frames.length-1
+  draw(f,prev)
+  $('step').textContent=`${n+1} / ${scene.frames.length}`
+  $('why').textContent=f.title
+  $('note').textContent=f.text+(end && scene.after.ordered.length?'　中序：'+scene.after.ordered.join('、'):'')
+  $('turns').textContent=`本例已旋转 ${f.rotations} 次`
+  $('status').textContent=end?'✓ 红黑性质通过':!n?'操作前 · '+scene.before.ordered.length+' 个节点':'推演中'
+  $('status').classList.toggle('ok',end)
+  for(const [i,b] of Array.from($('rail').children).entries()){
+    b.classList.toggle('done',i<n)
+    b.setAttribute('aria-current',i===n?'step':'false')
+  }
+  buttons()
+}
+function loadCase(i) {
+  caseIndex=(i+cases.length)%cases.length
+  const c=cases[caseIndex]
+  scene=makeCase(c)
+  for(const frame of scene.frames) frame.layout=place(frame.tree)
+  scene.width=Math.max(200,...scene.frames.map(f=>f.layout.width))
+  scene.height=Math.max(150,...scene.frames.map(f=>f.layout.height))
+  $('caseId').textContent=c.id
+  $('op').textContent=c.op+' '+c.key
+  $('op').classList.toggle('remove',c.op==='删除')
+  $('title').textContent=c.title
+  $('gapLegend').hidden=c.op!=='删除'
+  const order=c.seed.map(k=>k>0?k:'删 '+(-k))
+  $('seed').innerHTML='已自动建树　<b>'+(order.join(' → ')||'空树')+'</b>'
+  $('rail').innerHTML=scene.frames.map((f,j)=>`<button data-step="${j}" title="${f.title}" aria-label="第 ${j+1} 步，${f.title}"></button>`).join('')
+  directory()
+  render(0,false)
+}
+function stop(keepQueue=false) {
+  clearTimeout(timer)
+  timer=null
+  if(!keepQueue) queue=null
+  buttons()
+}
+function schedule() {
+  const last=frameIndex===scene.frames.length-1
+  if(last && (!queue || queueIndex===queue.length-1)) return stop()
+  const wait=last?3200:Math.min(5400,Math.max(2100,scene.frames[frameIndex].text.length*95))
+  timer=setTimeout(()=>{
+    if(last) loadCase(queue[++queueIndex])
+    else render(frameIndex+1)
+    schedule()
+  },wait)
+  buttons()
+}
+function choose(i,auto=true) {
+  stop()
+  loadCase(i)
+  if(auto) schedule()
+}
+function toggle() {
+  if(timer!==null) return stop(true)
+  if(frameIndex===scene.frames.length-1 && !queue) render(0,false)
+  schedule()
+}
+function jump(n) {
+  stop()
+  render(Math.min(Math.max(0,n),scene.frames.length-1))
+}
+$('list').onclick=e=>{const b=e.target.closest('button');if(b) choose(+b.dataset.idx)}
+$('rail').onclick=e=>{const b=e.target.closest('button');if(b) jump(+b.dataset.step)}
+$('ins').onclick=()=>choose(0,false)
+$('del').onclick=()=>choose(split,false)
+$('back').onclick=()=>jump(frameIndex-1)
+$('next').onclick=()=>jump(frameIndex+1)
+$('restart').onclick=()=>jump(0)
+$('end').onclick=()=>jump(scene.frames.length-1)
+$('prevCase').onclick=()=>choose(caseIndex-1)
+$('nextCase').onclick=()=>choose(caseIndex+1)
+$('play').onclick=toggle
+function playList(items) {
+  if(queue===items) return stop()
+  choose(items[0],false)
+  queue=items
+  queueIndex=0
+  schedule()
+}
+$('all').onclick=()=>playList(fullList)
+$('featured').onclick=()=>playList(highlights)
+function fullscreenLabel(){
+  const full=!!document.fullscreenElement
+  $('full').innerHTML=icon(full?'exit':'full')+'<span>'+(full?'退出全屏':'全屏')+'</span>'
+  $('full').title=full?'退出全屏':'全屏演示'
+  $('full').setAttribute('aria-label',$('full').title)
+}
+$('full').hidden=!document.fullscreenEnabled
+$('full').onclick=async()=>{
+  try {
+    if(document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch { $('full').title='请使用浏览器全屏快捷键 F11' }
+}
+document.addEventListener('fullscreenchange',fullscreenLabel)
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey || e.altKey || e.metaKey) return
+  const commands={' ':toggle,ArrowLeft:$('back').onclick,ArrowRight:$('next').onclick,
+    ArrowUp:$('prevCase').onclick,ArrowDown:$('nextCase').onclick,Home:$('restart').onclick,End:$('end').onclick}
+  if(Object.hasOwn(commands,e.key)){e.preventDefault();commands[e.key]()}
+})
+window.addEventListener('resize',()=>{directory();render(frameIndex,false)})
+fullscreenLabel()
+loadCase(1)
+</script>
+</body>
+</html>
