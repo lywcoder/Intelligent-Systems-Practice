@@ -15,6 +15,14 @@ public:
         return tree.Search(required(id, "书号"));
     }
 
+    // 两个端点都包含在内。书号按字符串比较，如 010 到 090。
+    std::vector<Book> range(const std::string& first, const std::string& last) {
+        std::string low = required(first, "起始书号");
+        std::string high = required(last, "结束书号");
+        if (low > high) throw std::invalid_argument("起始书号应小于或等于结束书号。");
+        return tree.Range(low, high);
+    }
+
     // 采编入库。id 是书号，title 和 author 是新书的书名和作者。
     // count 是购入册数，默认 1 本。返回入库后的记录，方便立即显示。
     const Book& acquire(const std::string& id, const std::string& title,

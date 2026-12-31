@@ -86,7 +86,7 @@ public:
     const int order;                 // 阶数 M，内部节点最多有 M 个孩子。
     BPlusNode* root;                 // 空树也保留一片空叶子作为根。
     std::size_t size = 0;            // 不同书号的数量，增购同一本书不会增加它。
-    std::vector<int> path;           // 本次操作开始时，从根到目标叶的节点编号。
+    std::vector<int> path;           // 记录查找路径，范围查询还会追加沿叶链读取的页号。
     std::vector<std::string> trace;  // 本次操作中发生的分裂、借位、合并等步骤。
 
     // 建立 m 阶空树。至少三阶，才能保证非根内部节点有两个或更多孩子。
@@ -107,6 +107,30 @@ public:
         BPlusNode* leaf = locate(id, pos);     // 唯一可能含有 id 的叶子
         if (pos == leaf->count() || leaf->keys[pos] != id) return nullptr;
         return &leaf->records[pos];
+    }
+
+    // 闭区间查书。只定位一次起点，再走叶链。path 也记录沿链读取的叶子。
+    std::vector<Book> Range(const std::string& low, const std::string& high) {
+        std::vector<Book> result;
+        if (low > high) {
+            path.clear();
+            trace.clear();
+            return result;
+        }
+        std::size_t pos;
+        const BPlusNode* leaf = locate(low, pos);
+        while (leaf) {
+            for (; pos < leaf->records.size(); ++pos) {
+                const Book& book = leaf->records[pos];
+                if (book.id > high) return result;
+                result.push_back(book);
+                if (book.id == high) return result;
+            }
+            leaf = leaf->next;
+            if (leaf) path.push_back(leaf->id);
+            pos = 0;
+        }
+        return result;
     }
 
     // 2. 插入新书 book，返回它在树中的引用。同号增购由图书馆处理。

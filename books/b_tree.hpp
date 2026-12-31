@@ -74,6 +74,13 @@ public:
         return true;
     }
 
+    // 只访问与闭区间交叠的孩子，内部键也要输出。
+    std::vector<std::string> Range(const std::string& low, const std::string& high) const {
+        std::vector<std::string> result;
+        if (low <= high) collectRange(root, low, high, result);
+        return result;
+    }
+
     // 4. 升序遍历。B 树的内部键也是数据，按“孩子、键、孩子”的顺序访问。
     std::vector<std::string> Ascend() const {
         std::vector<std::string> result;  // 保存所有书号，每个书号只加入一次。
@@ -82,6 +89,19 @@ public:
     }
 
 private:
+    void collectRange(const BTreeNode* node, const std::string& low,
+                      const std::string& high, std::vector<std::string>& result) const {
+        std::size_t i = node->position(low);
+        // 等于下界的键左侧全都更小，可以直接跳过。
+        if (!node->isLeaf() && (i == node->keys.size() || node->keys[i] != low))
+            collectRange(node->children[i], low, high, result);
+        for (; i < node->keys.size() && node->keys[i] <= high; ++i) {
+            result.push_back(node->keys[i]);
+            if (node->keys[i] == high) break;
+            if (!node->isLeaf()) collectRange(node->children[i + 1], low, high, result);
+        }
+    }
+
     // 把 id 插入以 node 为根的子树。下降时选位置，递归返回时修复过满的孩子。
     bool insertInto(BTreeNode* node, const std::string& id) {
         std::size_t i = node->position(id);  // 在本节点中查找或插入的位置

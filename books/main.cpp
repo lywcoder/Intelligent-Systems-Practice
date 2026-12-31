@@ -69,7 +69,7 @@ void showNode(const BPlusNode* node, int depth) {
 // 先回顾树 tree 的查找路径和调整步骤，再显示调整后的树形和叶链。
 void showTree(const BPlusTree& tree) {
     if (!tree.path.empty()) {
-        cout << "操作前的查找路径：";
+        cout << "节点访问路径：";
         for (size_t i = 0; i < tree.path.size(); ++i)  // i 表示路径中的第几层。
             cout << (i == 0 ? "#" : " -> #") << tree.path[i];
         cout << '\n';
@@ -89,6 +89,14 @@ void showTree(const BPlusTree& tree) {
 
 // 在图书馆 lib 中执行菜单选项 choice。菜单负责读写，库存规则在 model.hpp 中。
 void operate(Library& lib, int choice) {
+    if (choice == 7) {
+        string low = readLine("起始书号（含）：");
+        string high = readLine("结束书号（含）：");
+        auto books = lib.range(low, high);
+        for (const Book& book : books) showBook(book);
+        cout << "区间内共 " << books.size() << " 种书。\n";
+        return;
+    }
     if (choice == 6) {  // 列出全部书目，无需输入书号。
         if (lib.tree.size == 0) cout << "暂无图书。\n";
         for (const Book& book : lib.tree.Ascend()) showBook(book); // book 是叶链中的一条记录。
@@ -154,8 +162,8 @@ int main() {
             lib.tree.path.clear();  // 旧路径和调整记录只显示一次。
             lib.tree.trace.clear();
             cout << "\n1 按号查找  2 采编入库  3 借出一本  4 归还一本\n"
-                    "5 清除整种库存  6 升序书目与借阅登记  0 退出\n";
-            int choice = readNumber("选择：", 0, 6); // 当前菜单编号
+                    "5 清除整种库存  6 升序书目与借阅登记  7 书号范围查询  0 退出\n";
+            int choice = readNumber("选择：", 0, 7); // 当前菜单编号
             if (choice == 0) break;
             try {
                 operate(lib, choice);
